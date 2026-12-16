@@ -213,6 +213,7 @@ export function apply(ctx: Context) {
 ### 权限、冷却和菜单
 
 - **`authority`**：声明默认权限，省略为 `everyone`；`admin` 允许群主、管理员和主人；`owner` 仅允许「指令」页配置的主人。在「指令」页的主人列表中按平台填写用户 ID（NTQQ 填 QQ 号，QQ 官方机器人填 openid，选「全部平台」匹配所有平台），配置保存为 `owners: string[]`（如 `ntqq:12345`、`qq:用户openid`，裸 ID 表示全部平台；兼容旧 `luckylillia:` 前缀）。
+- **判断主人**：插件可调用 `ctx.commands.isOwner(session)`（或传 `{ platform, userId }`）判断某个用户是否为「指令」页配置的主人，规则与 `authority: 'owner'` 相同，配置修改后立即生效。
 - **权限覆盖**：用户可在「指令」页的「谁能用」中覆盖单条指令的权限，选「默认」可恢复插件声明。覆盖按插件条目和指令原名保存，原名与所有别名共用。`ctx.commands.list()` 中 `authority` 为生效权限，`defaultAuthority` 为插件默认权限。
 - **无权限提示**：默认回复「你没有权限使用这个指令。」，可在「指令」页关闭。无论是否提示，消息都不会继续传给后续消息中间件。
 - **`cooldown`**：单位毫秒，按“指令名 + 平台 + 用户 ID”记录（同一用户跨群调用共享冷却）。

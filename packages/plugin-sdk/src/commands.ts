@@ -77,6 +77,11 @@ export interface Commands {
   /** The same as `ctx.command()`. */
   command(def: string, description?: string, config?: CommandConfig): Command
   list(): CommandInfo[]
+  /**
+   * Whether the user is one of the owners in the command settings, the same check `authority: 'owner'` uses: an
+   * owner is `platform:userId`, or a bare user id on every platform. Pass a session, or its platform and user id.
+   */
+  isOwner(user: { platform: string; userId?: string }): boolean
 }
 
 declare module 'cordis' {

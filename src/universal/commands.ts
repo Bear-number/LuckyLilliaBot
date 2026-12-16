@@ -373,9 +373,9 @@ export class CommandService extends Service implements Commands {
     }
   }
 
-  private isOwner(session: Session) {
-    const id = session.userId
-    const platform = normalizePlatform(session.platform)
+  isOwner(user: { platform: string; userId?: string }): boolean {
+    const id = user.userId
+    const platform = normalizePlatform(user.platform)
     return !!id && this.settings.current.owners.some(owner => owner === id || normalizePlatformId(owner) === `${platform}:${id}`)
   }
 
