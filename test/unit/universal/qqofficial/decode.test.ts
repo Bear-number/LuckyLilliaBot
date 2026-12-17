@@ -1,7 +1,8 @@
+import h from '@satorijs/element'
 import { Channel } from '@satorijs/protocol'
 import { describe, expect, it } from 'vitest'
 import { decodeDispatch, DecodeHost } from '@/plugin/internal/protocol/qq-official/decode'
-import { PassiveReplies } from '@/plugin/internal/protocol/qq-official/passive'
+import { contentKey, PassiveReplies } from '@/plugin/internal/protocol/qq-official/passive'
 import type { GatewayPayload, UserMessage } from '@/plugin/internal/protocol/qq-official/types'
 
 function host(): DecodeHost {
@@ -134,6 +135,33 @@ describe('decodeDispatch', () => {
       + '我自己发的回复也会存起来</quote><at id="APPID"/> 那就是你笨',
     )
     expect(quote('REFIDX_unknown')?.message?.content).toBe('<quote id="REFIDX_unknown">我自己发的回复也会存起来</quote><at id="APPID"/> 那就是你笨')
+  })
+
+  it('finds who said a quoted message that quotes another by its words, as its TMP_ index tells nothing', () => {
+    const bot = host()
+    const from = (id: string, name: string) => ({ id, member_openid: id, username: name })
+    const send = (n: number, author: ReturnType<typeof from>, content: string, quote?: string) => decodeDispatch(bot, dispatch('GROUP_AT_MESSAGE_CREATE', groupMessage({
+      id: `ROBOT1.0_w${n}`,
+      author,
+      content,
+      ...quote ? {
+        message_type: 103,
+        message_scene: { ext: [`msg_idx=REFIDX_w${n}`, `ref_msg_idx=TMP_${n}-uuid`] },
+        msg_elements: [{ content: `=== 消息 1 ===\n[消息内容]  ${quote}\n[消息类型] 引用消息\n[关联消息]\n--- 第1条 ---\n    [消息内容] 哦\n    [消息类型] 引用消息\n` }],
+      } : { message_scene: { ext: [`msg_idx=REFIDX_w${n}`] } },
+    })))
+    const authorOf = (event: ReturnType<typeof send>) => h.parse(event!.message!.content!)[0].children.find(child => child.type === 'author')?.attrs
+    send(1, from('U1', 'Alice'), ' <@BOTOPENID> 你哦什么')
+    // what sending records of the bot's own words
+    bot.passive.rememberContent('G1', '明明是你先**哦**的', { id: 'APPID', name: 'Claude', self: true })
+    expect(authorOf(send(2, from('U2', 'Bob'), ' 看这个', '<@BOTOPENID> 你哦什么'))).toMatchObject({ id: 'U1', name: 'Alice' })
+    expect(authorOf(send(3, from('U2', 'Bob'), ' 你看', '明明是你先哦的'))).toMatchObject({ id: 'APPID', self: true })
+    // the quoting message has the same words as the one it quotes: still the first one's
+    expect(authorOf(send(4, from('U3', 'Carol'), '你哦什么', '你哦什么'))).toMatchObject({ id: 'U1' })
+    // two people have said it now: nobody is named
+    expect(authorOf(send(5, from('U2', 'Bob'), ' 嗯', '你哦什么'))).toBeUndefined()
+    expect(authorOf(send(6, from('U2', 'Bob'), ' 嗯', '没人说过这句'))).toBeUndefined()
+    expect(contentKey(' <@E7912A04> 你 哦\n<qqbot-at-user id="U2" />**什么** <faceType=1,faceId="1">')).toBe('你哦什么')
   })
 
   it('keeps the authors of quoted messages after the refs for replies have expired', () => {

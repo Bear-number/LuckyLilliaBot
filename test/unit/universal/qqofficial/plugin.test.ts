@@ -257,6 +257,21 @@ describe('QQOfficial', () => {
     const quote = sessions[1].elements.find(element => element.type === 'quote')!
     expect(quote.attrs.id).toBe('sent-1')
     expect(quote.children[0]).toMatchObject({ type: 'author', attrs: { id: 'APPID', name: 'TestBot', self: true } })
+
+    // a quote of a quote names its message by a TMP_ index: its words tell it was the bot's
+    push('GROUP_AT_MESSAGE_CREATE', {
+      id: 'M3',
+      author: { id: 'U1', member_openid: 'U1', username: 'Alice' },
+      content: ' 这次呢',
+      timestamp: sentAt(),
+      group_openid: 'G1',
+      message_type: 103,
+      message_scene: { ext: ['msg_idx=REFIDX_M3', 'ref_msg_idx=TMP_0f8e-uuid'] },
+      msg_elements: [{ content: '=== 消息 1 ===\n[消息内容] pong\n[消息类型] 引用消息\n[关联消息]\n--- 第1条 ---\n    [消息内容] ping\n' }],
+    })
+    await vi.waitFor(() => expect(sessions).toHaveLength(3))
+    const nested = sessions[2].elements.find(element => element.type === 'quote')!
+    expect(nested.children[0]).toMatchObject({ type: 'author', attrs: { id: 'APPID', self: true } })
   })
 
   it('runs the echo fixture plugin on a group @ message', async () => {
