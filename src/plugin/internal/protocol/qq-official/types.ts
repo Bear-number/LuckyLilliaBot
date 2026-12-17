@@ -75,6 +75,8 @@ export interface ReadyData {
 export interface Author {
   id: string
   username?: string
+  /** The name in the group, on group messages */
+  member_nickname?: string
   bot?: boolean
   member_openid?: string
   user_openid?: string

@@ -464,13 +464,35 @@ function decodeAttachment(attachment: Attachment): h {
   return h.file(url, { title: attachment.filename })
 }
 
-// message_type 103: msg_elements holds the quoted message, rendered as text by the platform
+// message_type 103: msg_elements holds the quoted message, rendered as text by the platform. It names no author, so
+// the author comes from the messages seen and sent before, the bot's own included
 function decodeQuote(host: DecodeHost, data: UserMessage): h | undefined {
   const ref = sceneValue(data, 'ref_msg_idx')
   if (!ref && data.message_type !== 103) return
   const quoted = data.msg_elements?.[0]
   const id = (ref && host.passive.messageIdOf(ref)) || ref || quoted?.msg_idx || ''
-  return h('quote', { id }, quoted ? decodeQuotedElement(quoted) : [])
+  const children = quoted ? decodeQuotedElement(quoted) : []
+  const author = quoteAuthor(host, quoted, ref || quoted?.msg_idx)
+  if (author) children.unshift(author)
+  return h('quote', { id }, children)
+}
+
+function quoteAuthor(host: DecodeHost, quoted: MessageElement | undefined, ref: string | undefined): h | undefined {
+  const given = quoted?.author
+  const givenId = given?.member_openid ?? given?.user_openid ?? given?.id
+  if (givenId) {
+    const self = givenId === host.botOpenid || givenId === host.selfId
+    const user = decodeUser(host, self ? host.selfId : givenId, given?.member_nickname ?? given?.username, given?.bot)
+    return h('author', { id: user.id, name: user.name, avatar: user.avatar, ...self ? { self: true } : {} })
+  }
+  const known = ref ? host.passive.authorOf(ref) : undefined
+  if (!known) return
+  return h('author', {
+    id: known.id,
+    name: known.name ?? host.names?.get('qq', known.id),
+    avatar: `https://q.qlogo.cn/qqapp/${host.selfId}/${known.id}/640`,
+    ...known.self ? { self: true } : {},
+  })
 }
 
 function decodeQuotedElement(element: MessageElement): h[] {
@@ -495,7 +517,10 @@ function quotedText(text: string): string {
 
 function rememberRef(host: DecodeHost, data: UserMessage) {
   const ref = sceneValue(data, 'msg_idx')
-  if (ref) host.passive.rememberRef(data.id, ref)
+  if (!ref) return
+  host.passive.rememberRef(data.id, ref)
+  const id = data.author.member_openid ?? data.author.user_openid ?? data.author.id
+  if (id) host.passive.rememberAuthor(ref, { id, name: data.author.member_nickname ?? data.author.username })
 }
 
 /** Lets replies cite the event; the referrer naming it */

@@ -113,7 +113,36 @@ describe('decodeDispatch', () => {
       message_scene: { ext: ['msg_idx=REFIDX_m2', 'ref_msg_idx=REFIDX_m1'] },
       msg_elements: [{ content: '=== 消息 1 ===\n[消息内容] echo hi\n[消息类型] 文本' }],
     })))
-    expect(event?.message?.content).toBe('<quote id="ROBOT1.0_m1">echo hi</quote><at id="APPID"/> yes')
+    expect(event?.message?.content).toBe(
+      '<quote id="ROBOT1.0_m1"><author id="U1" name="Alice" avatar="https://q.qlogo.cn/qqapp/APPID/U1/640"/>echo hi</quote><at id="APPID"/> yes',
+    )
+  })
+
+  it('names the bot as the author of a quote of its own message, and no one when the message was never seen', () => {
+    const bot = host()
+    // what sending records from the platform's answer
+    bot.passive.rememberAuthor('REFIDX_mine', { id: 'APPID', name: 'Claude', self: true })
+    const quote = (ref: string) => decodeDispatch(bot, dispatch('GROUP_AT_MESSAGE_CREATE', groupMessage({
+      id: `ROBOT1.0_q_${ref}`,
+      content: ' 那就是你笨',
+      message_type: 103,
+      message_scene: { ext: [`msg_idx=REFIDX_q_${ref}`, `ref_msg_idx=${ref}`] },
+      msg_elements: [{ content: '我自己发的回复也会存起来', msg_idx: ref }],
+    })))
+    expect(quote('REFIDX_mine')?.message?.content).toBe(
+      '<quote id="REFIDX_mine"><author id="APPID" name="Claude" avatar="https://q.qlogo.cn/qqapp/APPID/APPID/640" self/>'
+      + '我自己发的回复也会存起来</quote><at id="APPID"/> 那就是你笨',
+    )
+    expect(quote('REFIDX_unknown')?.message?.content).toBe('<quote id="REFIDX_unknown">我自己发的回复也会存起来</quote><at id="APPID"/> 那就是你笨')
+  })
+
+  it('keeps the authors of quoted messages after the refs for replies have expired', () => {
+    let now = Date.now()
+    const bot = { ...host(), passive: new PassiveReplies(() => now) }
+    decodeDispatch(bot, dispatch('GROUP_AT_MESSAGE_CREATE', groupMessage({ author: { id: 'U1', member_openid: 'U1', member_nickname: '小A', username: 'Alice' } })))
+    now += 3 * 60 * 60_000
+    expect(bot.passive.refOf('ROBOT1.0_m1')).toBeUndefined()
+    expect(bot.passive.authorOf('REFIDX_m1')).toEqual({ id: 'U1', name: '小A' })
   })
 
   it('maps group and friend events, remembering their event ids for a passive reply', () => {

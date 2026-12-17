@@ -459,6 +459,8 @@ export class QQOfficialBot implements Bot, DecodeHost {
         let id = res?.id
         if (res?.audit_id && !id) id = (await this.audited(res.audit_id))?.message_id
         if (id && res?.ext_info?.ref_idx) this.passive.rememberRef(id, res.ext_info.ref_idx)
+        // A quote of it then shows the bot as its author
+        if (res?.ext_info?.ref_idx) this.passive.rememberAuthor(res.ext_info.ref_idx, { id: this.selfId, name: this.user.name, self: true })
         this.streams.update(key, request, id)
         if (key && request.stream && this.streams.has(key)) this.streams.arm(key, () => this.endStream(channelId, key))
         if (id) {

@@ -235,6 +235,30 @@ describe('QQOfficial', () => {
     ])
   })
 
+  it('knows its own message when someone quotes it', async () => {
+    const sessions: Session[] = []
+    ctx.on('bot/message', async (session) => {
+      sessions.push(session)
+      if (sessions.length === 1) await session.reply('pong')
+    })
+    groupAt('M1', ' ping')
+    await vi.waitFor(() => expect(messages()).toHaveLength(1))
+    push('GROUP_AT_MESSAGE_CREATE', {
+      id: 'M2',
+      author: { id: 'U1', member_openid: 'U1', username: 'Alice' },
+      content: ' 你说的不对',
+      timestamp: sentAt(),
+      group_openid: 'G1',
+      message_type: 103,
+      message_scene: { ext: ['msg_idx=REFIDX_M2', 'ref_msg_idx=REFIDX_sent1'] },
+      msg_elements: [{ content: 'pong', message_type: 103, msg_idx: 'REFIDX_sent1' }],
+    })
+    await vi.waitFor(() => expect(sessions).toHaveLength(2))
+    const quote = sessions[1].elements.find(element => element.type === 'quote')!
+    expect(quote.attrs.id).toBe('sent-1')
+    expect(quote.children[0]).toMatchObject({ type: 'author', attrs: { id: 'APPID', name: 'TestBot', self: true } })
+  })
+
   it('runs the echo fixture plugin on a group @ message', async () => {
     await ctx.use(Echo, { prefix: 'echo ' })
     groupAt('M9', ' echo hi')
