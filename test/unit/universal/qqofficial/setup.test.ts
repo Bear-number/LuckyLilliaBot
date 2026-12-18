@@ -23,7 +23,7 @@ let fetchMock: ReturnType<typeof vi.fn>
 let updateConfig: ReturnType<typeof vi.fn>
 let describeConfig: ReturnType<typeof vi.fn>
 let keys: Map<string, Buffer>
-let poll: (taskId: string, init: RequestInit) => Response | Promise<Response>
+let poll: (taskId: string, config: { signal?: AbortSignal }) => Response | Promise<Response>
 let effective: Record<string, unknown>
 let disposeEffects: (() => void)[]
 
@@ -45,18 +45,18 @@ beforeEach(() => {
   effective = { appId: 'OLD', secret: '********', type: 'public', sandbox: true, intents: ['GUILDS'], privateMenu: [{ name: 'keep' }] }
   updateConfig = vi.fn(async () => ({}))
   describeConfig = vi.fn(async () => ({ effective, rev: 'original-rev' }))
-  fetchMock = vi.fn(async (url: string, init: RequestInit) => {
-    const body = JSON.parse(init.body as string)
+  fetchMock = vi.fn(async (url: string, config: { data: Record<string, any>; signal?: AbortSignal }) => {
+    const body = config.data
     if (url.endsWith('/create_bind_task')) {
       const taskId = `task-${keys.size + 1}`
       keys.set(taskId, Buffer.from(body.key, 'base64'))
       return ok({ task_id: taskId })
     }
-    return poll(body.task_id, init)
+    return poll(body.task_id, config)
   })
   disposeEffects = []
   ctx = {
-    http: { fetch: fetchMock },
+    std: { http: fetchMock },
     plugins: { list: () => [{ name: 'builtin:qq-official', id: 'entry-1' }], describe: describeConfig, updateConfig },
     timeout: (callback: () => void, delay: number) => {
       const timer = setTimeout(callback, delay)
@@ -147,8 +147,8 @@ describe('official QQ QR setup', () => {
 
   it('aborts a stalled request after ten seconds without exposing its error', async () => {
     let requestSignal!: AbortSignal
-    fetchMock.mockImplementation((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
-      requestSignal = init.signal!
+    fetchMock.mockImplementation((_url: string, config: { signal?: AbortSignal }) => new Promise<Response>((_resolve, reject) => {
+      requestSignal = config.signal!
       requestSignal.addEventListener('abort', () => reject(new Error('PRIVATE_BODY_OR_KEY')), { once: true })
     }))
     const { id } = setup.start()

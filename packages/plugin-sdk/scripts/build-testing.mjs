@@ -13,6 +13,6 @@ await build({
   format: 'esm',
   platform: 'node',
   target: 'node22',
-  external: ['cordis', 'cosmokit', 'schemastery', '@satorijs/element', '@satorijs/protocol', '@cordisjs/timer'],
+  external: ['cordis', 'cosmokit', 'schemastery', '@satorijs/element', '@satorijs/protocol', '@cordisjs/timer', '@cordisjs/http'],
   logLevel: 'warning',
 })

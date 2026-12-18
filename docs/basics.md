@@ -21,10 +21,10 @@
 
 ### 声明服务依赖
 
-例如要访问 `ctx.bots` 和 `ctx.http`，在后端入口声明：
+例如要访问 `ctx.bots` 和 `ctx.std.http`，在后端入口声明：
 
 ```ts
-export const inject = ['bots', 'http']
+export const inject = ['bots', 'std:http']
 ```
 
 在 `package.json` 的 `llbot.service` 中填写相同的必需服务：
@@ -33,7 +33,7 @@ export const inject = ['bots', 'http']
 {
   "llbot": {
     "service": {
-      "required": ["bots", "http"],
+      "required": ["bots", "std:http"],
       "optional": ["greetings"],
       "implements": []
     }
@@ -108,7 +108,7 @@ export function watchFile(ctx: Context, filename: string) {
     "dependencies": {
       "@luckylillia-dev/plugin-aiprovider": "^1.0.0"
     },
-    "service": { "required": ["bots", "ai", "http"] }
+    "service": { "required": ["bots", "ai", "std:http"] }
   }
 }
 ```

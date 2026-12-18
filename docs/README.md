@@ -60,7 +60,7 @@ export function apply(ctx) {
 
 | 对象 | 从哪里取得 | 用来做什么 |
 |---|---|---|
-| `ctx` | 宿主传入 `apply()` | 注册事件、指令，访问 `ctx.bots`、`ctx.http` 等服务 |
+| `ctx` | 宿主传入 `apply()` | 注册事件、指令，访问 `ctx.bots`、`ctx.std.http` 等服务 |
 | `session` | 消息或事件监听器的回调参数 | 读取本次事件、回复当前会话、等待用户回答 |
 | `bot` | 消息中用 `session.bot`；后台用 `ctx.bots.get(sid)` | 代表一个具体的机器人账号，执行发送、查询和群管理 |
 
@@ -76,7 +76,7 @@ export function apply(ctx) {
 | [插件基础与服务](basics.md) | 入口、服务依赖、生命周期与清理，插件包依赖，提供服务 |
 | [消息与指令](messages.md) | 账号与会话、收发消息、事件、生效范围和顺序、指令 |
 | [跨平台与平台接口](cross-platform.md) | 扩展元素与降级、流式回复、QQ 平台差异、管理方法和 `bot.internal` |
-| [配置、数据与 HTTP](config-and-data.md) | 配置表单、密钥、数据目录、数据库、多实例、`ctx.http` 和代理 |
+| [配置、数据与 HTTP](config-and-data.md) | 配置表单、密钥、数据目录、数据库、多实例、`ctx.std.http` 和代理 |
 | [扩展 WebUI](webui.md) | 页面、前端 SDK、自定义配置界面、主题、插槽、后端接口 |
 | [开发与测试](testing.md) | 热重载、调试技巧、`@luckylillia-dev/plugin-sdk/testing` |
 | [打包与发布](publishing.md) | 插件清单、构建、发布到 npm 和插件市场、安装方式、启动参数与环境变量 |
@@ -95,7 +95,7 @@ export function apply(ctx) {
 | 群管理和平台接口 | `bot.kickGuildMember?.(...)` 等可选方法、`internalOf(bot, ...)` | `bots` |
 | 配置表单和校验 | 模块导出的 `Config` | 无 |
 | 文件与数据表 | `ctx.storage`、`ctx.model`、`ctx.database` | 文件无需服务；数据表需要 `database` |
-| HTTP 和文件下载 | `ctx.http` | `http` |
+| HTTP 客户端和代理 | `ctx.std.http` | `std:http` |
 | 定时、延时、防抖、节流 | `ctx.interval()`、`ctx.timeout()`、`ctx.debounce()`、`ctx.throttle()` | `timer` |
 | 提供共享能力 | `Service` 子类 | 按服务需求 |
 | 页面、配置编辑器和插槽 | `@luckylillia-dev/plugin-sdk/webui` | 浏览器模块 |

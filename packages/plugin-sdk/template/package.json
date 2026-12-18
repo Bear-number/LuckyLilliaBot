@@ -20,6 +20,7 @@
     "@luckylillia-dev/plugin-sdk": "^{{sdk}}"
   },
   "devDependencies": {
+    "@cordisjs/http": "^2.0.0-rc.1",
     "@cordisjs/timer": "^2.0.0-rc.1",
     "@luckylillia-dev/plugin-sdk": "^{{sdk}}",
     "@satorijs/element": "^3.2.0",

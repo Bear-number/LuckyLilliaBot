@@ -130,41 +130,39 @@ export function apply(ctx: Context) {
 
 ## HTTP 与代理
 
-声明 `http` 服务依赖后，通过 `ctx.http` 发送请求。内置「代理」插件会自动为 `ctx.http` 应用代理规则；全局 `fetch` 不走这些规则。
+声明 `std:http` 服务依赖后，通过 `ctx.std.http` 使用 [@cordisjs/http](https://github.com/cordiverse/cordis) 发送请求。内置「代理」插件会自动为 `ctx.std.http` 应用代理规则；全局 `fetch` 不走这些规则。
 
 ```ts
 import { Context, h } from '@luckylillia-dev/plugin-sdk'
 
-export const inject = ['commands', 'http']
+export const inject = ['commands', 'std:http']
 
 export function apply(ctx: Context) {
-  const api = ctx.http.extend({
-    baseURL: 'https://api.example.com/v1',
+  const api = ctx.std.http.extend({
+    baseUrl: 'https://api.example.com/v1/',
     timeout: 10_000,
     headers: { accept: 'application/json' },
   })
   ctx.command('天气 <city>', '查询天气').action(async (_, city: string) => {
-    const data = await api.get<{ text: string }>('/weather', { params: { city } })
+    const data = await api.get<{ text: string }>('weather', { params: { city } })
     return h.text(data.text)
   })
 }
 ```
 
-| 方法（在 `ctx.http` 或 `api` 上调用） | 行为 |
+| 方法（在 `ctx.std.http` 或 `api` 上调用） | 行为 |
 |---|---|
 | `get/delete(url, config?)` | 解析后的响应内容 |
 | `post/put/patch(url, data?, config?)` | 对象、数组按 JSON 发送，返回解析结果 |
 | `head(url, config?)` | `Headers` |
-| `request(method, url, config?)` | `{ url, status, statusText, headers, data }` |
-| `fetch(url, init?, config?)` | 原始 Response，适合流和自定义处理 |
-| `file(url, config?)` | `{ data: ArrayBuffer, type, filename? }`，支持 http(s)、data URL |
+| `(url, config?)` | 直接调用服务，返回原始 `Response`，适合流和自定义处理 |
 | `extend(config)` | 继承当前设置的新客户端，headers 合并 |
-| `proxy(url, config?)` | 同步取得原生客户端应使用的代理地址；直连为 `''`，不发请求 |
+| `ws(url, config?)` | 随上下文清理的 WebSocket 连接 |
 
-默认按 `Content-Type` 解析 JSON、文本或字节；`responseType` 可指定 `json`/`text`/`arraybuffer`/`stream`。请求参数支持 `params`、`data`、`signal`、`redirect`。
+默认按 `Content-Type` 解析 JSON、文本或字节；`responseType` 可指定 `json`/`text`/`arraybuffer`/`blob`/`formdata`/`stream`/`headers`/`event-stream`。请求参数支持 `method`、`params`、`data`、`signal`、`redirect`、`timeout` 等；相对地址按 `baseUrl` 解析。直接调用服务也支持 `data:` 与 `file:` 地址。
 
-除 `fetch` 外，非 2xx 响应会抛出 `HttpError`（接口类型，不可用于 `instanceof`，可读取 `response.status`、`response.data`）；网络错误可读取 `code`（如 `ECONNREFUSED`、`ENOTFOUND`、`ETIMEDOUT`）。`fetch` 保留原生响应语义，需自行检查 `response.ok`。
+除直接调用返回原始 `Response` 外，`get/post/put/patch/delete/head` 遇到状态码 ≥ 400 会抛出 `HttpError`（`code: 'STATUS_ERROR'`，`response` 为原始 `Response`）；超时抛出 `code: 'TIMEOUT'` 的 `HttpError`；网络失败时 `HttpError` 的 `message` 为 `fetch <url> failed`，具体原因（如 `ECONNREFUSED`、`ENOTFOUND`）在 `cause` 链中。SDK 导出 `HttpError` 类型，`@cordisjs/http` 提供 `HttpError.is(error)`。
 
-`proxyAgent: ''` 表示直连，传入 HTTP(S) 或 SOCKS5 地址可覆盖默认代理（同样适用于 `extend()`）；停用内置「代理」插件时全部请求直连。`file()` 在响应类型不明确（如 QQ 图片返回 `application/octet-stream`）时会自动嗅探文件头。
+`proxyAgent: ''` 表示直连，传入 HTTP(S) 或 SOCKS5 地址可覆盖默认代理（单次配置或 `extend()`）；`noProxy` 可列出绕过代理的主机（如 `localhost`、`.example.com`、`127.0.0.1:8080`、`*`）。停用内置「代理」插件时，未指定 `proxyAgent` 的请求全部直连；原生自行联网的客户端如需要代理，请读取插件自己的代理配置。
 
-原生浏览器等自行联网的客户端可调用 `ctx.http.proxy(target)` 同步获取当前生效的代理地址（沿用 `baseURL`、`extend()`、单次配置及内网直连规则，直连返回 `''`，无效代理抛错）。返回值可能包含代理认证信息，仅限后端使用，不要输出到日志或前端响应，重连时应重新获取。
+需要按请求调整原始请求或响应时，监听 `http/fetch` 事件（waterfall，可修改 `init`、`config` 后调用 `next()`）；全局 `fetch()` 不经过该事件。

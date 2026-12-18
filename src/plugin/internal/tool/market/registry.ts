@@ -76,7 +76,7 @@ const ABBREVIATED = 'application/vnd.npm.install-v1+json; q=1.0, application/jso
 export type Fetch = (url: string, init?: RequestInit) => Promise<Response>
 
 export class Registry implements RegistryClient {
-  /** `fetch`: the market passes `ctx.http`'s, so that the builtin proxy applies */
+  /** `fetch`: the market passes `ctx.std.http`'s, so that the builtin proxy applies */
   constructor(readonly url: string, private readonly fetch: Fetch = (url, init) => globalThis.fetch(url, init)) {}
 
   packument(name: string, full = false): Promise<Packument> {

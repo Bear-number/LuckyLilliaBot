@@ -173,10 +173,10 @@ export class QQOfficialSetup {
     const signal = AbortSignal.any([session.controller.signal, controller.signal])
     signal.addEventListener('abort', stop, { once: true })
     try {
-      const response = await this.ctx.http.fetch(`${API}${action}`, {
+      const response = await this.ctx.std.http(`${API}${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(body),
+        data: body,
         signal,
         redirect: 'error',
       })

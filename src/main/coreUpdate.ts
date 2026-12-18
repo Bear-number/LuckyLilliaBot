@@ -6,6 +6,7 @@ import { gunzip } from 'node:zlib'
 import { compareVersions } from 'compare-versions'
 import type { Context } from 'cordis'
 import { Hono, type Context as HonoContext } from 'hono'
+import { fetchThrough } from '../common/utils/http'
 import { version as runningVersion } from '../version'
 import { canRestart, requestRestart } from './hostLifecycle'
 import { currentInstance } from '@/common/instance'
@@ -102,7 +103,7 @@ export interface CoreUpdaterOptions {
   registry: () => RegistryClient
   /** GitHub mirror prefixes (`https://gh-proxy.com/`, etc.), tried in order before direct GitHub */
   githubMirrors?: () => readonly string[]
-  /** For GitHub release notes; passes through ctx.http so the builtin proxy applies */
+  /** For GitHub release notes; passes through ctx.std.http so the builtin proxy applies */
   fetch?: (url: string, init?: RequestInit) => Promise<Response>
   /** Why it cannot update itself right now, if it cannot */
   blocker?: () => Promise<string | undefined>
@@ -977,7 +978,7 @@ export function scheduleAutoCheck(updater: CoreUpdater, options: AutoCheckOption
 }
 
 export const name = 'core-update'
-export const inject = ['plugins', 'http']
+export const inject = ['plugins', 'std:http']
 
 /** Mounts the updater: /api/core-update/status, /check, /update and /release-notes, behind the WebUI login */
 export function apply(ctx: Context) {
@@ -991,9 +992,9 @@ export function apply(ctx: Context) {
   }
   const updater = new CoreUpdater({
     installDir,
-    registry: () => new Registries(registriesOf(readMarketSettings()), (url, init) => ctx.http.fetch(url, init)),
+    registry: () => new Registries(registriesOf(readMarketSettings()), (url, init) => fetchThrough(ctx.std.http, url, init)),
     githubMirrors: () => readMarketSettings().githubMirrors ?? DEFAULT_GITHUB_MIRRORS,
-    fetch: (url, init) => ctx.http.fetch(url, init),
+    fetch: (url, init) => fetchThrough(ctx.std.http, url, init),
     blocker: () => updateBlocker(installDir),
     log,
   })

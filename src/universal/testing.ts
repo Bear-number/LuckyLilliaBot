@@ -11,7 +11,7 @@ import type {
 import BotsService from './bots'
 import { CommandService, DEFAULT_SETTINGS, type CommandSettings } from './commands'
 import { unload } from './cordis'
-import HttpService from './http'
+import Http from '@cordisjs/http'
 import Timers from './timer'
 
 // @luckylillia-dev/plugin-sdk/testing (bundled by packages/plugin-sdk/scripts/build-testing.mjs): the neutral layer as
@@ -86,7 +86,7 @@ export async function createTestApp(): Promise<TestAppApi> {
   // As the bot mounts them: std:timer, and timer for the plugins that still inject it
   const timers = ctx.use(Timers)
   await timers
-  await ctx.use(HttpService)
+  await ctx.use(Http)
   await ctx.use(BotsService)
   const settings: { current: CommandSettings } = { current: {
     ...DEFAULT_SETTINGS, prefixes: [...DEFAULT_SETTINGS.prefixes], owners: [], aliases: [], permissions: [],
@@ -104,7 +104,7 @@ export async function createTestApp(): Promise<TestAppApi> {
     async dispose() {
       await unload(ctx, CommandService)
       await unload(ctx, BotsService)
-      await unload(ctx, HttpService)
+      await unload(ctx, Http)
       await timers.dispose()
       rmSync(dataDir, { recursive: true, force: true })
     },

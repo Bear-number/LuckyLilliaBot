@@ -33,6 +33,7 @@
     "@cordisjs/database-sqlite": "^6.0.0",
     "@cordisjs/fs": "^2.0.0-rc.2",
     "@cordisjs/fs-node": "^1.0.0-rc.0",
+    "@cordisjs/http": "^2.0.0-rc.1",
     "@cordisjs/logger-console": "^2.0.0-rc.0",
     "@cordisjs/timer": "^2.0.0-rc.1",
     "@hono/node-server": "^2.1.11",

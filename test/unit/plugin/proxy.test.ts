@@ -1,11 +1,12 @@
 import { createServer as createHttpServer, Server } from 'node:http'
 import { AddressInfo, connect, createServer, Socket } from 'node:net'
 import { Context } from 'cordis'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import Http, { HttpError } from '@cordisjs/http'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as Proxy from '@/plugin/internal/service/proxy'
 import { proxySettings } from '@/plugin/internal/service/proxy/settings'
 import { Registries } from '@/plugin/internal/tool/market/registry'
-import HttpService from '@/universal/http'
+import { fetchThrough } from '@/common/utils/http'
 import { unload } from '@/universal/cordis'
 import { startConnectProxy } from '../examples/fakeAi'
 
@@ -34,9 +35,9 @@ async function startSocks5() {
           host = request.subarray(5, 5 + request[4]).toString()
           offset = 5 + request[4]
         }
-        const port = request.readUInt16BE(offset)
-        targets.push(`${host}:${port}`)
-        const upstream = connect(port, '127.0.0.1', () => {
+        const targetPort = request.readUInt16BE(offset)
+        targets.push(`${host}:${targetPort}`)
+        const upstream = connect(targetPort, '127.0.0.1', () => {
           client.write(Buffer.from([5, 0, 0, 1, 0, 0, 0, 0, 0, 0]))
           upstream.pipe(client)
           client.pipe(upstream)
@@ -54,7 +55,17 @@ async function startSocks5() {
   }
 }
 
-const text = (url: string, config?: { proxyAgent?: string }) => ctx.http.get<string>(url, { responseType: 'text', ...config })
+function causeChain(error: unknown): { code?: string; message?: string }[] {
+  const chain: { code?: string; message?: string }[] = []
+  for (let cause = error as { code?: string; message?: string; cause?: unknown } | undefined; cause; cause = cause.cause as typeof cause) {
+    chain.push(cause)
+  }
+  return chain
+}
+
+const messagesOf = (error: unknown) => causeChain(error).map(item => item.message ?? '').join('\n')
+
+const text = (url: string, config?: { proxyAgent?: string }) => ctx.std.http.get<string>(url, { responseType: 'text', ...config })
 
 beforeEach(async () => {
   hits = []
@@ -68,55 +79,57 @@ beforeEach(async () => {
   far = `http://far.invalid:${port}`
   near = `http://127.0.0.1:${port}`
   ctx = new Context()
-  await ctx.use(HttpService)
+  await ctx.use(Http)
 })
 
 afterEach(async () => {
   await unload(ctx, Proxy)
-  await unload(ctx, HttpService)
+  await unload(ctx, Http)
   target.closeAllConnections()
   await new Promise(resolve => target.close(resolve))
 })
 
 describe('the builtin proxy', () => {
-  it('resolves native clients with the same default, local bypass, overrides and disabled state', async () => {
-    const address = 'http://127.0.0.1:9'
-    const override = 'socks5://127.0.0.1:10'
-    const fetchHook = vi.fn()
-    ctx.on('http/fetch-init', fetchHook)
-    expect(ctx.http.proxy(far, { proxyAgent: address })).toBe('')
-    await ctx.use(Proxy, { proxyAgent: address })
-    expect(ctx.http.proxy(far)).toBe(address)
-    expect(ctx.http.proxy(near)).toBe('')
-    expect(ctx.http.proxy(far, { proxyAgent: '' })).toBe('')
-    expect(ctx.http.proxy(near, { proxyAgent: override })).toBe(override)
-    const extended = ctx.http.extend({ baseURL: far, proxyAgent: override })
-    expect(extended.proxy('/resource')).toBe(override)
-    expect(extended.proxy('/resource', { proxyAgent: '' })).toBe('')
-    await unload(ctx, Proxy)
-    expect(extended.proxy('/resource')).toBe('')
-    await ctx.use(Proxy, { proxyAgent: '' })
-    expect(ctx.http.proxy(far)).toBe('')
-    expect(extended.proxy('/resource')).toBe(override)
-    expect(fetchHook).not.toHaveBeenCalled()
-    expect(hits).toEqual([])
+  it('applies its address to std:http, skipping local hosts and honoring requests going direct', async () => {
+    const proxy = await startConnectProxy()
+    try {
+      const url = new URL(proxy.url)
+      url.username = 'me'
+      url.password = 'secret'
+      await ctx.use(Proxy, { proxyAgent: url.href })
+      expect(await text(`${far}/via`)).toBe('hello')
+      expect(proxy.tunnels).toEqual([{ target: `far.invalid:${port}`, authorization: `Basic ${Buffer.from('me:secret').toString('base64')}` }])
+      expect(await text(`${near}/local`)).toBe('hello')
+      const direct = await text(`${far}/direct`, { proxyAgent: '' }).catch(error => error)
+      expect(HttpError.is(direct)).toBe(true)
+      const extended = await ctx.std.http.extend({ proxyAgent: '' }).get(`${far}/direct-extended`, { responseType: 'text' }).catch(error => error)
+      expect(HttpError.is(extended)).toBe(true)
+      await expect(fetch(`${far}/plain`)).rejects.toThrow()
+      expect(proxy.tunnels).toHaveLength(1)
+      expect(hits).toEqual(['/via', '/local'])
+    } finally {
+      await proxy.close()
+    }
   })
 
-  it('preserves native proxy authentication privately and rejects malformed addresses without a fallback', async () => {
-    const address = new URL('https://127.0.0.1:9')
-    address.username = 'fixture:user'
-    address.password = 'fixture password'
-    await ctx.use(Proxy, { proxyAgent: address.href })
-    // Compare booleans so even a failing assertion cannot print authentication values.
-    expect(ctx.http.proxy(far) === address.href).toBe(true)
+  it('rejects malformed proxy addresses without falling back to a direct connection', async () => {
     const invalid = 'http://fixture:never-print@exa mple:9'
-    expect(() => ctx.http.proxy(far, { proxyAgent: invalid })).toThrow('Invalid proxy address')
-    expect(() => ctx.http.proxy(far, { proxyAgent: 'http://fixture:%ZZ@127.0.0.1:9' })).toThrow('Invalid proxy address')
-    expect(() => ctx.http.proxy(far, { proxyAgent: 'ftp://127.0.0.1:9' })).toThrow('Invalid proxy address')
-    await expect(text(far, { proxyAgent: invalid })).rejects.toThrow('Invalid proxy address')
-    await unload(ctx, Proxy)
     await ctx.use(Proxy, { proxyAgent: invalid })
-    expect(() => ctx.http.proxy(far)).toThrow('Invalid proxy address')
+    const invalidConfig = await text(`${far}/bad`).catch(error => error)
+    expect(messagesOf(invalidConfig)).toContain('Invalid proxy address')
+    await unload(ctx, Proxy)
+    await ctx.use(Proxy, { proxyAgent: 'http://fixture:%ZZ@127.0.0.1:9' })
+    const badCredentials = await text(`${far}/bad`).catch(error => error)
+    expect(messagesOf(badCredentials)).toContain('Invalid proxy address')
+    await unload(ctx, Proxy)
+    await ctx.use(Proxy, { proxyAgent: 'ftp://127.0.0.1:9' })
+    const badScheme = await text(`${far}/bad`).catch(error => error)
+    expect(messagesOf(badScheme)).toContain('Invalid proxy address')
+
+    const perRequest = await text(`${far}/bad`, { proxyAgent: invalid }).catch(error => error)
+    expect(perRequest).toBeInstanceOf(Error)
+    const unsupported = await text(`${far}/bad`, { proxyAgent: 'ftp://127.0.0.1:9' }).catch(error => error)
+    expect(unsupported.message).toContain('Cannot resolve proxy agent ftp:')
     expect(hits).toEqual([])
   })
 
@@ -140,44 +153,26 @@ describe('the builtin proxy', () => {
     }
   })
 
-  it('leaves ctx.http alone without an address', async () => {
+  it('leaves std:http alone without an address', async () => {
     await ctx.use(Proxy, { proxyAgent: '' })
     expect(await text(`${near}/x`)).toBe('hello')
-    await expect(text(`${far}/x`)).rejects.toMatchObject({ name: 'HttpError', code: 'ENOTFOUND' })
+    const direct = await text(`${far}/x`).catch(error => error)
+    expect(HttpError.is(direct)).toBe(true)
     expect(hits).toEqual(['/x'])
-  })
-
-  it('puts its address into ctx.http, past local hosts and requests going direct, never into plain fetch()', async () => {
-    const proxy = await startConnectProxy()
-    try {
-      const url = new URL(proxy.url)
-      url.username = 'me'
-      url.password = 'secret'
-      await ctx.use(Proxy, { proxyAgent: url.href })
-      expect(await text(`${far}/via`)).toBe('hello')
-      expect(proxy.tunnels).toEqual([{ target: `far.invalid:${port}`, authorization: `Basic ${Buffer.from('me:secret').toString('base64')}` }])
-      expect(await text(`${near}/local`)).toBe('hello')
-      await expect(text(`${far}/direct`, { proxyAgent: '' })).rejects.toMatchObject({ code: 'ENOTFOUND' })
-      await expect(ctx.http.extend({ proxyAgent: '' }).get(`${far}/direct`)).rejects.toMatchObject({ code: 'ENOTFOUND' })
-      await expect(fetch(`${far}/plain`)).rejects.toThrow()
-      expect(proxy.tunnels).toHaveLength(1)
-      expect(hits).toEqual(['/via', '/local'])
-    } finally {
-      await proxy.close()
-    }
   })
 
   it('takes the address a request names, without itself having one', async () => {
     const proxy = await startConnectProxy()
     try {
       await ctx.use(Proxy, { proxyAgent: '' })
-      const client = ctx.http.extend({ proxyAgent: proxy.url })
+      const client = ctx.std.http.extend({ proxyAgent: proxy.url })
       expect(await client.get(`${far}/named`, { responseType: 'text' })).toBe('hello')
       // Named, it applies to local hosts too
       expect(await client.get(`${near}/named-local`, { responseType: 'text' })).toBe('hello')
       expect(proxy.tunnels.map(tunnel => tunnel.target)).toEqual([`far.invalid:${port}`, `127.0.0.1:${port}`])
       // An address no proxy can be made of fails the request instead of letting it go out directly
-      await expect(text(`${near}/bad`, { proxyAgent: 'nonsense' })).rejects.toThrow()
+      const bad = await text(`${near}/bad`, { proxyAgent: 'nonsense' }).catch(error => error)
+      expect(bad).toBeInstanceOf(Error)
       expect(hits).toEqual(['/named', '/named-local'])
     } finally {
       await proxy.close()
@@ -189,7 +184,9 @@ describe('the builtin proxy', () => {
     try {
       await ctx.use(Proxy, { proxyAgent: socks.url })
       expect(await text(`${far}/socks`)).toBe('hello')
-      expect(socks.targets).toEqual([`far.invalid:${port}`])
+      const client = ctx.std.http.extend({ proxyAgent: socks.url })
+      expect(await client.get(`${far}/socks-explicit`, { responseType: 'text' })).toBe('hello')
+      expect(socks.targets).toEqual([`far.invalid:${port}`, `far.invalid:${port}`])
     } finally {
       await socks.close()
     }
@@ -201,7 +198,8 @@ describe('the builtin proxy', () => {
       await ctx.use(Proxy, { proxyAgent: proxy.url })
       expect(await text(`${far}/on`)).toBe('hello')
       await unload(ctx, Proxy)
-      await expect(text(`${far}/off`)).rejects.toMatchObject({ code: 'ENOTFOUND' })
+      const off = await text(`${far}/off`).catch(error => error)
+      expect(HttpError.is(off)).toBe(true)
       expect(proxy.tunnels).toHaveLength(1)
     } finally {
       await proxy.close()
@@ -241,7 +239,7 @@ describe('the builtin proxy', () => {
 
     await ctx.use(Proxy, { proxyAgent: `http://myuser:mysecret@127.0.0.1:${closedPort}` })
 
-    const httpErr = await text(`${far}/fail`).catch(e => e)
+    const httpErr = await text(`${far}/fail`).catch(error => error)
     expect(httpErr).toMatchObject({ name: 'HttpError', code: 'ECONNREFUSED', proxy: `http://127.0.0.1:${closedPort}` })
     expect(httpErr.message).toContain(`（经代理 http://127.0.0.1:${closedPort}，请检查代理设置）`)
     expect(httpErr.message).not.toContain('myuser')
@@ -249,9 +247,9 @@ describe('the builtin proxy', () => {
 
     const registries = new Registries(
       ['https://mirror-a.invalid', 'https://mirror-b.invalid'],
-      (url, init) => ctx.http.fetch(url, init),
+      (url, init) => fetchThrough(ctx.std.http, url, init),
     )
-    const regErr = await registries.packument('@luckylillia-dev/market').catch(e => e)
+    const regErr = await registries.packument('@luckylillia-dev/market').catch(error => error)
     expect(regErr.message).toBe(
       `package @luckylillia-dev/market: cannot reach https://mirror-a.invalid: ECONNREFUSED; `
       + `package @luckylillia-dev/market: cannot reach https://mirror-b.invalid: ECONNREFUSED`
@@ -259,7 +257,7 @@ describe('the builtin proxy', () => {
     )
 
     // Direct failures (no proxy) do not tell the user to check proxy settings
-    const directErr = await text(`${far}/direct`, { proxyAgent: '' }).catch(e => e)
-    expect(directErr.message).not.toContain('请检查代理设置')
+    const directErr = await text(`${far}/direct`, { proxyAgent: '' }).catch(error => error)
+    expect(messagesOf(directErr)).not.toContain('请检查代理设置')
   })
 })

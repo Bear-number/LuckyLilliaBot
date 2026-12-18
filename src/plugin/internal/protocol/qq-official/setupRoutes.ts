@@ -20,7 +20,7 @@ export function createQQSetupRoutes(setup: QQOfficialSetup): Hono {
 /** Kept available while QQOfficial is disabled or waiting for credentials; WebUI provides authentication. */
 export const QQSetupRoutes = {
   name: 'webui-qq-official-setup',
-  inject: ['webuiServer', 'plugins', 'http', 'std:timer'],
+  inject: ['webuiServer', 'plugins', 'std:http', 'std:timer'],
   apply(ctx: Context) {
     const setup = new QQOfficialSetup(ctx)
     ctx.effect(() => () => setup.dispose())

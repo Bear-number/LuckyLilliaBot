@@ -56,8 +56,8 @@ export interface TestCommandSettings {
 
 export interface TestApp {
   /**
-   * Load the plugin under test here: `bots`, `commands`, `http` and `timer` are in place, `ctx.storage` is a temporary
-   * directory. `http` goes out directly unless a test hooks `http/fetch-init`.
+   * Load the plugin under test here: `bots`, `commands`, `std:http` and timers are in place, `ctx.storage` is a
+   * temporary directory. `std:http` goes out directly unless a test hooks `http/fetch`.
    */
   readonly ctx: Context
   /** The command settings; change them in place. */

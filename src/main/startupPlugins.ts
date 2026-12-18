@@ -1,4 +1,5 @@
 import path from 'node:path'
+import { fetchThrough } from '@/common/utils/http'
 import { realpathSync } from 'node:fs'
 import { Context } from 'cordis'
 import { isPlainObject } from '@/common/schema/diff'
@@ -424,7 +425,7 @@ function installer(ctx: Context): RequestedInstaller {
   let root = path.resolve(first)
   try { root = realpathSync(root) } catch { /* the installer creates a missing root */ }
   const config = new MarketSchema(ctx.plugins.entrySettings('builtin:market')?.config as MarketSettings | undefined)
-  return new Market(ctx, new Registries(registriesOf(config), (url, init) => ctx.http.fetch(url, init)), root)
+  return new Market(ctx, new Registries(registriesOf(config), (url, init) => fetchThrough(ctx.std.http, url, init)), root)
 }
 
 /** CLI selection explicitly authorizes trust for requested packages and their required plugin dependencies. */

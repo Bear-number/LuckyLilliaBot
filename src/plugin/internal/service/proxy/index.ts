@@ -1,7 +1,7 @@
 import { Context } from 'cordis'
 import { Hono } from 'hono'
+import { HttpError } from '@cordisjs/http'
 import { ProxyAgent } from 'undici'
-import type { HttpConfig } from '@luckylillia-dev/plugin-sdk'
 import { proxyUrlProblem, ProxySchema, type ProxySettings } from './settings'
 
 /** Answers 204 when it is reachable: the usual test that a proxy gets out */
@@ -75,18 +75,33 @@ export const ProxyTestRoutes = {
 
 export const name = 'proxy'
 export const Config = ProxySchema
+export const inject = ['std:http']
+
+function safeProxyOrigin(raw: string): string {
+  try {
+    const parsed = new URL(raw)
+    return `${parsed.protocol}//${parsed.host}`
+  } catch {
+    return ''
+  }
+}
+
+function leafCause(error: unknown): { code?: string; message?: string } {
+  let cause = error as { message?: string; code?: string; cause?: unknown } | undefined
+  while (cause?.cause) cause = cause.cause as typeof cause
+  return cause ?? {}
+}
 
 /**
- * Puts a proxy into the requests of `ctx.http`: the one a request names (`proxyAgent`, `''` for none), else the
+ * Puts a proxy into the requests of `ctx.std.http`: the one a request names (`proxyAgent`, `''` for none), else the
  * address set here. Plain fetch() never passes here, so the bot's own connections stay direct. undici's ProxyAgent
  * covers http, https and socks5 proxies; one per address, so connections to a proxy are reused.
  */
 export function apply(ctx: Context, config: ProxySettings) {
   const agents = new Map<string, ProxyAgent>()
-  const addressOf = (url: URL, http: HttpConfig): string => {
-    const address = http.proxyAgent ?? (isLocal(url) ? '' : config.proxyAgent)
+  const addressOf = (address: string): string => {
     if (!address) return ''
-    // Native clients and fetch must agree. Never expose a credential-bearing URL in validation errors.
+    // Never expose a credential-bearing URL in validation errors.
     if (typeof address !== 'string' || proxyUrlProblem(address)) throw new Error('Invalid proxy address')
     try {
       const parsed = new URL(address)
@@ -95,20 +110,34 @@ export function apply(ctx: Context, config: ProxySettings) {
     } catch { throw new Error('Invalid proxy address') }
     return address
   }
+  const agentOf = (address: string) => {
+    let agent = agents.get(address)
+    if (!agent) agents.set(address, agent = new ctx.std.http.undici.ProxyAgent(address))
+    return agent
+  }
   ctx.effect(() => () => {
     for (const agent of agents.values()) agent.close().catch(() => {})
     agents.clear()
   })
 
-  ctx.on('http/proxy', (url, proxy, http) => {
-    proxy.url = addressOf(url, http)
-  })
+  // Requests naming their own proxyAgent are resolved by @cordisjs/http; registering the extra schemes allows
+  // socks5 proxies there too.
+  ctx.std.http.proxy(['socks5', 'socks'], url => agentOf(url.href))
 
-  ctx.on('http/fetch-init', (url, init, http) => {
-    const address = addressOf(url, http)
-    if (!address) return
-    let agent = agents.get(address)
-    if (!agent) agents.set(address, agent = new ProxyAgent(address))
-    init.dispatcher = agent
+  ctx.on('http/fetch', (url, init, http, next) => {
+    if (http.proxyAgent !== undefined || isLocal(url)) return next()
+    const address = addressOf(config.proxyAgent)
+    if (!address) return next()
+    ;(init as RequestInit & { dispatcher?: unknown }).dispatcher = agentOf(address)
+    return next().catch((error) => {
+      if (HttpError.is(error) || init.signal?.aborted) throw error
+      const proxy = safeProxyOrigin(address)
+      const cause = leafCause(error)
+      const reason = cause.code ?? cause.message ?? String(error)
+      const hint = proxy ? `（经代理 ${proxy}，请检查代理设置）` : ''
+      const wrapped = new HttpError(`cannot reach ${url.origin}: ${reason}${hint}`)
+      Object.assign(wrapped, { name: 'HttpError', code: cause.code, cause: error, proxy })
+      throw wrapped
+    })
   })
 }

@@ -2,6 +2,7 @@
 // node_modules at import time, so build plugins with all of them marked external.
 import type { Component } from 'cordis'
 import type { TimerService } from '@cordisjs/timer'
+import type {} from '@cordisjs/http'
 
 // SDK 1.x had plugins inject `timer`; the bot still provides it under that name, and under cordis 4's `std:timer`
 declare module 'cordis' {

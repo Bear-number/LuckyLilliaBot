@@ -19,6 +19,7 @@ import { MarketSchema, registriesOf, type MarketSettings } from './settings'
 import { withLocalUpload } from './upload'
 import { matchesOrigin, type PluginOrigin } from './origin'
 import { canFallbackToGitHub, GitHubPackages } from './github'
+import { fetchThrough } from '@/common/utils/http'
 
 export interface InstalledPackage {
   name: string
@@ -700,7 +701,7 @@ function newer(a: string, b: string): boolean {
 }
 
 export const name = 'market'
-export const inject = ['plugins', 'http']
+export const inject = ['plugins', 'std:http']
 export const Config = MarketSchema
 
 export function apply(ctx: Context, config: MarketSettings) {
@@ -716,9 +717,9 @@ export function apply(ctx: Context, config: MarketSettings) {
   } catch {
     // created by the first install
   }
-  const registry = new Registries(registriesOf(config), (url, init) => ctx.http.fetch(url, init))
+  const registry = new Registries(registriesOf(config), (url, init) => fetchThrough(ctx.std.http, url, init))
   const market = new Market(ctx, registry, root, new Catalog(registry, config.catalog),
-    new GitHubPackages(config.githubMirrors, (url, init) => ctx.http.fetch(url, init)))
+    new GitHubPackages(config.githubMirrors, (url, init) => fetchThrough(ctx.std.http, url, init)))
   market.cleanup().catch(e => ctx.logger('market').warn(e))
   ctx.inject(['webuiServer'], (ctx) => {
     ctx.webuiServer.route('/api/market', new Hono().route('/api/market', createMarketRoutes(ctx, market)))

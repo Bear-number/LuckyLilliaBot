@@ -29,7 +29,7 @@ import { currentInstance, InstanceChoice } from '@/common/instance'
 import { configPaths } from '@/common/configPaths'
 import PluginService from '../plugin/host'
 import BotsService from '../universal/bots'
-import HttpService from '../universal/http'
+import Http from '@cordisjs/http'
 import { builtinPlugins } from '../plugin/internal'
 import { installFFmpegBridge } from '@/common/utils/ffmpeg'
 import * as CoreUpdate from './coreUpdate'
@@ -119,7 +119,7 @@ async function onLoad() {
   // PluginService injects std:timer. Cordis settles a PENDING fiber immediately, so make this dependency active
   // before mounting it; startup --plugin actions must wait for its scan and shared-directory registration.
   await ctx.use(Timers)
-  ctx.use(HttpService)
+  await ctx.use(Http)
   ctx.use(ConfigService)
   ctx.use(BotsService)
   // Builtins and optional npm protocol/adapter packages share the same entry lifecycle.

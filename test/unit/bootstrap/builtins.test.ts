@@ -3,6 +3,7 @@ import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
 import { Context, Fiber, Service } from 'cordis'
+import Http from '@cordisjs/http'
 import TimerService from '@cordisjs/timer'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
@@ -12,7 +13,6 @@ import { defaultConfig } from '@/main/config/defaultConfig'
 import { deepMerge } from '@/common/utils/misc'
 import { builtinPlugins } from '@/plugin/internal'
 import BotsService from '@/universal/bots'
-import HttpService from '@/universal/http'
 import PluginService, { PluginForbiddenError } from '@/plugin/host'
 
 // Both the plugin database and shared package registry use an isolated temporary environment.
@@ -77,7 +77,7 @@ describe('builtin plugins', () => {
     writeFileSync(file, JSON.stringify({ version: 1, entries: [{ id: 'a0000002', name: 'builtin:satori', config: satori }] }))
 
     const ctx = new Context()
-    for (const plugin of [TimerService, HttpService, MockConfig, BotsService]) mounted.push(ctx.use(plugin))
+    for (const plugin of [TimerService, Http, MockConfig, BotsService]) mounted.push(ctx.use(plugin))
     mounted.push(ctx.use(PluginService, { file, roots: [], resolver: false, builtins: builtinPlugins }))
 
     const id = (name: string) => ctx.plugins.list().find(status => status.name === name)!.id

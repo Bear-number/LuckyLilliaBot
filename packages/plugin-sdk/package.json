@@ -41,6 +41,7 @@
   "license": "GPL-2.0",
   "peerDependencies": {
     "@cordisjs/database": "^4.2.0",
+    "@cordisjs/http": "^2.0.0-rc.1",
     "@cordisjs/timer": "^2.0.0-rc.1",
     "@satorijs/element": "^3.2.0",
     "@satorijs/protocol": "^1.7.0",
