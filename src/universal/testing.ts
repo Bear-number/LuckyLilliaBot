@@ -11,8 +11,8 @@ import type {
 import BotsService from './bots'
 import { CommandService, DEFAULT_SETTINGS, type CommandSettings } from './commands'
 import { unload } from './cordis'
+import TimerService from '@cordisjs/timer'
 import Http from '@cordisjs/http'
-import Timers from './timer'
 
 // @luckylillia-dev/plugin-sdk/testing (bundled by packages/plugin-sdk/scripts/build-testing.mjs): the neutral layer as
 // the bot runs it, with a bot that only records what it is asked to send
@@ -83,8 +83,8 @@ export async function createTestApp(): Promise<TestAppApi> {
       },
     }),
   })
-  // As the bot mounts them: std:timer, and timer for the plugins that still inject it
-  const timers = ctx.use(Timers)
+  // As the bot mounts it: std:timer
+  const timers = ctx.use(TimerService)
   await timers
   await ctx.use(Http)
   await ctx.use(BotsService)

@@ -5,8 +5,8 @@ import { Context, Fiber, type Message, Service } from 'cordis'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import Schema from 'schemastery'
 import type { Bot, NeutralEvent } from '@luckylillia-dev/plugin-sdk'
+import TimerService from '@cordisjs/timer'
 import BotsService from '@/universal/bots'
-import Timers from '@/universal/timer'
 import PluginService, {
   BuiltinConfig, BuiltinPlugin, PluginForbiddenError, PluginNotFoundError, PluginRevConflictError, PluginStatus,
   PluginTrustRequiredError, SECRET_MASK,
@@ -49,7 +49,7 @@ let service: Fiber | undefined
 async function boot(builtins?: BuiltinPlugin[]) {
   ctx = new Context()
   // A fiber awaited while still pending resolves at once, so let the timers come up first
-  await ctx.use(Timers)
+  await ctx.use(TimerService)
   service = ctx.use(PluginService, { file, roots: [pluginRoot], builtins })
   await service
   return ctx.plugins
@@ -252,7 +252,7 @@ describe('PluginService', () => {
 
   it('explains what a pending plugin is waiting for', async () => {
     writePlugin(pluginRoot, 'delta', {
-      'index.js': `export const inject = ['nonexistent', 'timer']\nexport function apply() {}`,
+      'index.js': `export const inject = ['nonexistent', 'std:timer']\nexport function apply() {}`,
     })
     const plugins = await boot()
     expect(await plugins.enable(byName('delta').id)).toMatchObject({ state: 'pending', missingDeps: ['nonexistent'] })
@@ -826,7 +826,7 @@ describe('PluginService dependencies', () => {
     translator('deepl')
     translator('google')
     writePlugin(pluginRoot, 'consumer', {
-      'index.js': `export const inject = ['translator', 'timer']
+      'index.js': `export const inject = ['translator', 'std:timer']
 export function apply() {}`,
     }, { llbot: { service: { required: ['translator'], optional: ['puppeteer'] } } })
   })
@@ -836,7 +836,7 @@ export function apply() {}`,
     const { id } = byName('consumer')
     expect(byName('consumer').service).toEqual({ required: ['translator'], optional: ['puppeteer'], implements: [] })
     await plugins.enable(id)
-    expect(byName('consumer').service.required).toEqual(['translator', 'timer'])
+    expect(byName('consumer').service.required).toEqual(['translator', 'std:timer'])
   })
 
   it('reports who provides each service and who could', async () => {
@@ -858,7 +858,7 @@ export function apply() {}`,
     const [translatorDep, timerDep] = plugins.dependencies(consumer).dependencies
     expect(translatorDep).toMatchObject({ name: 'translator', available: true, provider: deepl })
     // Provided by the bot itself rather than by an entry
-    expect(timerDep).toMatchObject({ name: 'timer', available: true, provider: undefined })
+    expect(timerDep).toMatchObject({ name: 'std:timer', available: true, provider: undefined })
     expect(byName('consumer').state).toBe('active')
   })
 
@@ -1025,7 +1025,7 @@ describe('PluginService details', () => {
 describe('trust in third-party packages', () => {
   async function bootTrusting() {
     ctx = new Context()
-    await ctx.use(Timers)
+    await ctx.use(TimerService)
     service = ctx.use(PluginService, { file, roots: [pluginRoot], trust: true })
     await service
   }
@@ -1080,7 +1080,7 @@ describe('where and in which order plugins take messages', () => {
   async function bootWithBots() {
     writeFileSync(file, JSON.stringify({ version: 1, entries: [{ id: 'e0000001', name: 'one' }, { id: 'e0000002', name: 'two' }] }))
     ctx = new Context()
-    await ctx.use(Timers)
+    await ctx.use(TimerService)
     await ctx.use(BotsService)
     service = ctx.use(PluginService, { file, roots: [pluginRoot] })
     await vi.waitFor(() => expect([byName('one').state, byName('two').state]).toEqual(['active', 'active']))

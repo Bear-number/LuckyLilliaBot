@@ -16,7 +16,7 @@
     "icon": "timer",
     "service": {
       "required": [
-        "timer"
+        "std:timer"
       ]
     }
   }

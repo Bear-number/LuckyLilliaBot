@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { Context } from 'cordis'
-import Timers from '../../src/universal/timer.ts'
+import TimerService from '@cordisjs/timer'
 import PluginService from '../../src/plugin/host/index.ts'
 
 await fs.mkdir(path.resolve('output'), { recursive: true })
@@ -31,7 +31,7 @@ await fixture('middle', {
 }, { provider: '^1.0.0' })
 await fs.writeFile(file, JSON.stringify({ version: 1, entries: [], trusted: ['provider', 'consumer', 'middle'] }))
 const ctx = new Context()
-const timers = ctx.use(Timers)
+const timers = ctx.use(TimerService)
 await timers
 let host
 try {

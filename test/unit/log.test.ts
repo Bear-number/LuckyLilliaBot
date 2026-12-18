@@ -1,7 +1,7 @@
 import { Context, type Message } from 'cordis'
 import { appendFile } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getLogLevel, isDebugEnabled, setConfigLogLevel } from '@/common/logger'
+import { formatHex, getLogLevel, isDebugEnabled, setConfigLogLevel } from '@/common/logger'
 
 vi.mock('@/main/log', async original => await original<object>())
 vi.mock('@/main/logFiles', () => ({ logFilename: () => 'test.log', pruneOldLogs: vi.fn(async () => []) }))
@@ -16,6 +16,7 @@ beforeEach(() => {
   getLogCache().length = 0
   ctx = new Context()
   exporter = new Log(ctx)
+  formatHex(exporter)
   exporter.exportFile = false
 })
 afterEach(async () => {

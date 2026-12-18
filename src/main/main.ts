@@ -21,7 +21,7 @@ import { version } from '../version'
 import { getPluginDirs, isPluginHmr } from '@/common/utils/environment'
 import { formatHex, setConfigLogLevel, getLogLevel, bindLoggerFactory, getLogger } from '@/common/logger'
 import LoggerConsole from '@cordisjs/logger-console'
-import Timers from '@/universal/timer'
+import TimerService from '@cordisjs/timer'
 import ConfigService from './config'
 import { liftBuiltinSettings, migrateToInstances, renameNativeQQSettings, migrateExtractedPlugins, migrateNTQQMessaging, migrateRenamedPackages, migrateWebuiToken } from './config/migrate'
 import { lockInstance } from './instanceLock'
@@ -118,7 +118,7 @@ async function onLoad() {
   ctx.logger('main').info(`实例 ${instance.name}（${instance.reason}），配置在 ${configPaths.instance()}`)
   // PluginService injects std:timer. Cordis settles a PENDING fiber immediately, so make this dependency active
   // before mounting it; startup --plugin actions must wait for its scan and shared-directory registration.
-  await ctx.use(Timers)
+  await ctx.use(TimerService)
   await ctx.use(Http)
   ctx.use(ConfigService)
   ctx.use(BotsService)

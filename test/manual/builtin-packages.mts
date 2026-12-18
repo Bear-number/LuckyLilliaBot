@@ -23,10 +23,10 @@ let code = 0
 try {
   // Host modules must first evaluate under the isolated cwd, including configuration and native data paths.
   const [{ builtinPlugins }, { default: PluginService }, { default: BotsService }, { default: ConfigService },
-    { default: Timers }, { Installer }, { readLocalPackage }, { SHARED_SPECIFIERS }] = await Promise.all([
+    { default: TimerService }, { Installer }, { readLocalPackage }, { SHARED_SPECIFIERS }] = await Promise.all([
     import('../../src/plugin/internal/index.ts'), import('../../src/plugin/host/index.ts'),
     import('../../src/universal/bots.ts'), import('../../src/main/config/index.ts'),
-    import('../../src/universal/timer.ts'),
+    import('@cordisjs/timer'),
     import('../../src/plugin/internal/tool/market/installer.ts'), import('../../src/plugin/internal/tool/market/archive.ts'),
     import('../../src/plugin/host/resolve-hook.ts'),
   ])
@@ -39,7 +39,7 @@ try {
 
   const boot = async () => {
     ctx = new Context()
-    await ctx.use(Timers)
+    await ctx.use(TimerService)
     await ctx.use(ConfigService)
     await ctx.use(BotsService)
     await ctx.use(PluginService, { file: path.join(outside, 'data/plugins.json'), roots: [pluginRoot], builtins: selected })

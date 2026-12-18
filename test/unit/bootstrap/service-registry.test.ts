@@ -7,6 +7,7 @@ import Database from '@cordisjs/database'
 import SQLiteDriver from '@cordisjs/database-sqlite'
 import Fs from '@cordisjs/fs'
 import NodeFs from '@cordisjs/fs-node'
+import TimerService from '@cordisjs/timer'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { Config as LLBotConfig } from '@/common/types'
 import { DATA_DIR } from '@/common/globalVars'
@@ -16,7 +17,6 @@ import { WebuiServer } from '@/plugin/internal/service/webui/BE/server'
 import { Dashboard } from '@/plugin/internal/tool/dashboard'
 import { Logs } from '@/plugin/internal/tool/logs'
 import BotsService from '@/universal/bots'
-import Timers from '@/universal/timer'
 
 // These host services write sqlite and temporary files, so never use a real instance directory.
 vi.mock('@/common/globalVars', async () => {
@@ -55,7 +55,7 @@ describe('service registry under the pinned cordis version', () => {
     const fibers: Record<string, Fiber> = {}
     const mount = (name: string, plugin: any, cfg?: unknown) => { fibers[name] = ctx.use(plugin, cfg) }
     try {
-      mount('timers', Timers)
+      mount('timers', TimerService)
       mount('config', MockConfig)
       mount('bots', BotsService)
       // What the database builtin mounts: the SQLite driver resolves its file through std:fs
@@ -76,7 +76,7 @@ describe('service registry under the pinned cordis version', () => {
         expect(stuck).toEqual([])
       }, { timeout: 4_000, interval: 100 })
       for (const name of waiting) expect(fibers[name].state, name).toBe(FiberState.PENDING)
-      for (const name of ['config', 'bots', 'std:timer', 'timer', 'database', 'model', 'satori', 'webuiServer']) {
+      for (const name of ['config', 'bots', 'std:timer', 'database', 'model', 'satori', 'webuiServer']) {
         expect(ctx.get(name), name).toBeDefined()
       }
       for (const name of [

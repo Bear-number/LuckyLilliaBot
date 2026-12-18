@@ -96,7 +96,7 @@ export function apply(ctx) {
 | 配置表单和校验 | 模块导出的 `Config` | 无 |
 | 文件与数据表 | `ctx.storage`、`ctx.model`、`ctx.database` | 文件无需服务；数据表需要 `database` |
 | HTTP 客户端和代理 | `ctx.std.http` | `std:http` |
-| 定时、延时、防抖、节流 | `ctx.interval()`、`ctx.timeout()`、`ctx.debounce()`、`ctx.throttle()` | `timer` |
+| 定时、延时、防抖、节流 | `ctx.interval()`、`ctx.timeout()`、`ctx.debounce()`、`ctx.throttle()` | `std:timer` |
 | 提供共享能力 | `Service` 子类 | 按服务需求 |
 | 页面、配置编辑器和插槽 | `@luckylillia-dev/plugin-sdk/webui` | 浏览器模块 |
 | HTTP API、Webhook | `ctx.webuiServer.route()` | `webuiServer` |

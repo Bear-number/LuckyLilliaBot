@@ -81,19 +81,19 @@ describe('the plugin test kit', () => {
     expect(await bot.receive('/inspect')).toEqual(['后续插件收到：/inspect'])
   })
 
-  it('runs a plugin that injects timer, as the SDK README has plugins do, and ends its timers with it', async () => {
+  it('runs a plugin that injects std:timer, as the SDK README has plugins do, and ends its timers with it', async () => {
     app = await bundled.createTestApp()
     let fired = 0
-    const armed = app.ctx.use({ inject: ['timer'], apply(ctx: Context) {
-      ctx.timer.setTimeout(() => { fired++ }, 20)
-      ctx.timer.timeout(() => { fired += 10 }, 20)
+    const armed = app.ctx.use({ inject: ['std:timer'], apply(ctx: Context) {
+      ctx.timeout(() => { fired++ }, 20)
+      ctx.timeout(() => { fired += 10 }, 20)
     } })
     await armed
     await armed.dispose()
     await new Promise(resolve => setTimeout(resolve, 50))
     expect(fired).toBe(0)
-    const running = app.ctx.use({ inject: ['timer'], apply(ctx: Context) {
-      ctx.timer.setTimeout(() => { fired++ }, 5)
+    const running = app.ctx.use({ inject: ['std:timer'], apply(ctx: Context) {
+      ctx.timeout(() => { fired++ }, 5)
     } })
     await running
     await vi.waitFor(() => expect(fired).toBe(1))

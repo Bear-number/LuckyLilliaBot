@@ -77,7 +77,7 @@ export function watchFile(ctx: Context, filename: string) {
 }
 ```
 
-`ctx.interval(task, delay)`、`ctx.timeout(task, delay)`、`ctx.throttle()` 和 `ctx.debounce()` 由 `timer` 服务提供，会随插件自动清理。cordis 4.0.0-rc.15 中这个服务名为 `std:timer`，Bot 另以 `timer` 提供同一服务，`inject` 里写哪个都可以。
+`ctx.interval(task, delay)`、`ctx.timeout(task, delay)`、`ctx.throttle()` 和 `ctx.debounce()` 由 `std:timer` 服务提供，会随插件自动清理；使用时在 `inject` 中声明 `std:timer`。
 
 **后端不要依赖 `apply` 的返回值做清理。** cordis 会对可构造函数采用构造调用，函数声明形式的 `apply` 返回值不会作为 disposer 执行。普通插件用 `ctx.effect`，`Service` 子类可在 `[Service.init]` 返回清理函数（前端 `WebUIPlugin` 支持直接返回 cleanup）。
 
