@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import path from 'node:path'
 import JSON5 from 'json5'
-import { ProxyAgent } from 'undici'
+import { fetch as undiciFetch, ProxyAgent, type RequestInit as UndiciRequestInit } from 'undici'
 import { isValidInstanceName } from '@/common/instanceName'
 import { CoreUpdateError, type CoreUpdater } from '../coreUpdate'
 import { DEFAULT_GITHUB_MIRRORS } from '@/plugin/internal/tool/market/github-source'
@@ -78,7 +78,8 @@ export function createManagerFetch(instancesDir: string, preferred: () => string
       if (!address) return globalThis.fetch(url, init)
       let agent = agents.get(address)
       if (!agent) agents.set(address, agent = new ProxyAgent(address))
-      return globalThis.fetch(url, { ...init, dispatcher: agent } as RequestInit)
+      // Use undici's own fetch: Node's built-in fetch may carry an older undici that rejects this dispatcher.
+      return undiciFetch(url, { ...init, dispatcher: agent } as UndiciRequestInit) as unknown as Promise<Response>
     },
     close() {
       for (const agent of agents.values()) agent.close().catch(() => {})

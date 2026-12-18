@@ -1,7 +1,7 @@
 import { Context } from 'cordis'
 import { Hono } from 'hono'
 import { HttpError } from '@cordisjs/http'
-import { ProxyAgent } from 'undici'
+import { fetch as undiciFetch, ProxyAgent } from 'undici'
 import { proxyUrlProblem, ProxySchema, type ProxySettings } from './settings'
 
 /** Answers 204 when it is reachable: the usual test that a proxy gets out */
@@ -51,8 +51,8 @@ export function createProxyRoutes(): Hono {
     const proxy = address ? withoutPassword(address) : ''
     const started = Date.now()
     try {
-      // Node's fetch takes undici's `dispatcher`, which RequestInit does not declare
-      const response = await fetch(target, { redirect: 'manual', signal: AbortSignal.timeout(15_000), dispatcher: agent } as RequestInit)
+      // Use undici's own fetch: Node's built-in fetch may carry an older undici that rejects this dispatcher.
+      const response = await undiciFetch(target, { redirect: 'manual', signal: AbortSignal.timeout(15_000), dispatcher: agent })
       await response.body?.cancel()
       return c.json({ success: true, data: { ok: true, status: response.status, latency: Date.now() - started, proxy } })
     } catch (e) {
