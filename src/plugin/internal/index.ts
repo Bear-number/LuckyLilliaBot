@@ -5,6 +5,7 @@ import { builtin as logs } from './tool/logs/builtin'
 import { builtin as satori } from './adapter/satori/builtin'
 import { builtin as qqOfficial } from './protocol/qq-official/builtin'
 import { builtin as commands } from './service/commands/builtin'
+import { builtin as tools } from './service/tools/builtin'
 import { builtin as database } from './service/database/builtin'
 import { builtin as market } from './tool/market/builtin'
 import { builtin as proxy } from './service/proxy/builtin'
@@ -16,13 +17,14 @@ import logsPackage from './tool/logs/package.json'
 import satoriPackage from './adapter/satori/package.json'
 import qqOfficialPackage from './protocol/qq-official/package.json'
 import commandsPackage from './service/commands/package.json'
+import toolsPackage from './service/tools/package.json'
 import databasePackage from './service/database/package.json'
 import marketPackage from './tool/market/package.json'
 import proxyPackage from './service/proxy/package.json'
 import messageOrderPackage from './tool/message-order/package.json'
 
 const packages = [webuiPackage, dashboardPackage, logsPackage, satoriPackage,
-  qqOfficialPackage, commandsPackage,
+  qqOfficialPackage, commandsPackage, toolsPackage,
   databasePackage, marketPackage, proxyPackage, messageOrderPackage]
 const packagesByEntry = new Map(packages.map(pkg => [pkg.llbot.builtin.entry, pkg]))
 
@@ -32,7 +34,7 @@ const packagesByEntry = new Map(packages.map(pkg => [pkg.llbot.builtin.entry, pk
  * entries get in plugins.json.
  */
 export const builtinPlugins: BuiltinPlugin[] = [
-  webui, dashboard, logs, satori, qqOfficial, commands, database,
+  webui, dashboard, logs, satori, qqOfficial, commands, tools, database,
   market, proxy, messageOrder,
 ].map(builtin => {
   const pkg = packagesByEntry.get(builtin.name)

@@ -91,7 +91,7 @@ describe('builtin plugins', () => {
     const id = (name: string) => ctx.plugins.list().find(status => status.name === name)!.id
     const states = () => Object.fromEntries(ctx.plugins.list().map(status => [status.name, status.state]))
     const shell = [
-      'builtin:webui', 'builtin:dashboard', 'builtin:logs', 'builtin:satori', 'builtin:commands', 'builtin:database',
+      'builtin:webui', 'builtin:dashboard', 'builtin:logs', 'builtin:satori', 'builtin:commands', 'builtin:tools', 'builtin:database',
       'builtin:market', 'builtin:proxy', 'builtin:message-order', 'builtin:qq-official',
     ]
     await vi.waitFor(() => expect(shell.map(name => states()[name])).toEqual(shell.map(() => 'active')))

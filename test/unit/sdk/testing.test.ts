@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import h from '@satorijs/element'
+import Schema from 'schemastery'
 import type { Context } from 'cordis'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createTestApp } from '@/universal/testing'
@@ -97,5 +98,22 @@ describe('the plugin test kit', () => {
     } })
     await running
     await vi.waitFor(() => expect(fired).toBe(1))
+  })
+
+  it('gives the tools service, as the bot runs it, in the source and the published test kit', async () => {
+    for (const create of [createTestApp, bundled.createTestApp]) {
+      app = await create()
+      await app.ctx.use({ inject: ['tools'], apply(ctx: Context) {
+        ctx.tool({
+          name: 'shout', description: 'Upper-cases text', parameters: Schema.object({ text: Schema.string().required() }),
+          async execute({ text }: { text: string }) { return { content: text.toUpperCase() } },
+        })
+      } })
+      expect(app.ctx.tools.specs().map(spec => spec.name)).toEqual(['shout'])
+      const signal = new AbortController().signal
+      expect(await app.ctx.tools.get('shout')!.execute({ text: 'hi' }, { session: { chat: 'test:bot/channel' }, signal })).toEqual({ content: 'HI' })
+      await app.dispose()
+      app = undefined
+    }
   })
 })

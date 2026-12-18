@@ -41,8 +41,9 @@ for (const dir of entries) {
   // Only this verified package output is cleared; otherwise old client chunks survive a rebuild and npm pack.
   await rm(out, { recursive: true, force: true })
   await mkdir(path.join(out, 'lib'), { recursive: true })
-  const owns = file => isInside(dir, file)
-    || (manifest.llbot.builtin.entry === 'builtin:commands' && file === path.join(root, 'src/universal/commands.ts'))
+  // These live in src/universal, where the SDK's test app imports them too, but ship in their entry's package
+  const universal = { 'builtin:commands': 'src/universal/commands.ts', 'builtin:tools': 'src/universal/tools.ts' }[manifest.llbot.builtin.entry]
+  const owns = file => isInside(dir, file) || (!!universal && file === path.join(root, universal))
   const backend = await bundle({
     absWorkingDir: root, entryPoints: [path.join(dir, 'builtin.ts')], outfile: path.join(out, 'lib/index.js'),
     bundle: true, platform: 'node', format: 'esm', target: 'node22', packages: 'external', metafile: true,

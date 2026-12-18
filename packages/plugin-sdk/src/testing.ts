@@ -1,5 +1,5 @@
 // `@luckylillia-dev/plugin-sdk/testing`: the declarations. The code is the bot's own neutral layer (BotsService, Session,
-// the fallbacks, the commands) with a fake bot, bundled into lib/testing.js by scripts/build-testing.mjs.
+// the fallbacks, the commands, the tools) with a fake bot, bundled into lib/testing.js by scripts/build-testing.mjs.
 import type { Context } from 'cordis'
 import type { Bot, Feature, NeutralEvent } from './universal.js'
 
@@ -56,8 +56,9 @@ export interface TestCommandSettings {
 
 export interface TestApp {
   /**
-   * Load the plugin under test here: `bots`, `commands`, `std:http` and timers are in place, `ctx.storage` is a
-   * temporary directory. `std:http` goes out directly unless a test hooks `http/fetch`.
+   * Load the plugin under test here: `bots`, `commands`, `std:http`, timers and `tools` are in place, `ctx.storage` is
+   * a temporary directory. `std:http` goes out directly unless a test hooks `http/fetch`. A tool is run by calling its
+   * `execute()`: `ctx.tools.get(name)!.execute(args, { session: { chat: 'test:bot/channel' }, signal })`.
    */
   readonly ctx: Context
   /** The command settings; change them in place. */
