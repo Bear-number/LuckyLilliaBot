@@ -3,17 +3,15 @@ import { appendFile } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { formatHex, getLogLevel, isDebugEnabled, setConfigLogLevel } from '@/common/logger'
 
-vi.mock('@/main/log', async original => await original<object>())
 vi.mock('@/main/logFiles', () => ({ logFilename: () => 'test.log', pruneOldLogs: vi.fn(async () => []) }))
 vi.mock('node:fs', async original => ({ ...await original<object>(), appendFile: vi.fn(), stat: vi.fn() }))
 
-const { default: Log, getLogCache } = await import('@/main/log')
+const { default: Log } = await import('@/main/log')
 let ctx: Context
 let exporter: InstanceType<typeof Log>
 
 beforeEach(() => {
   setConfigLogLevel('info')
-  getLogCache().length = 0
   ctx = new Context()
   exporter = new Log(ctx)
   formatHex(exporter)
@@ -22,7 +20,6 @@ beforeEach(() => {
 afterEach(async () => {
   await ctx.fiber.dispose()
   setConfigLogLevel('info')
-  getLogCache().length = 0
 })
 
 describe('WebUI log records', () => {
@@ -34,7 +31,7 @@ describe('WebUI log records', () => {
     ctx.on('llob/log', listener)
     exporter.exportFile = true
     await ctx.use({ name: 'protocol-worker', apply(child) { child.logger('qq-official').info('已上线: %s', 'Bot') } })
-    const record = getLogCache().at(-1)!
+    const record = exporter.records.at(-1)!
     expect(record).toMatchObject({ source: 'qq-official', plugin: owner, type: 'info', content: '已上线: Bot' })
     expect(logSource).toHaveBeenCalledWith(expect.objectContaining({ name: 'protocol-worker' }))
     expect(listener).toHaveBeenCalledWith(record)
@@ -45,9 +42,9 @@ describe('WebUI log records', () => {
 
   it('preserves module names before the plugin service starts and for host loggers', () => {
     ctx.logger('config').info('ready')
-    expect(getLogCache().at(-1)).toMatchObject({ source: 'config', plugin: undefined, content: 'ready' })
+    expect(exporter.records.at(-1)).toMatchObject({ source: 'config', plugin: undefined, content: 'ready' })
     exporter.export({ sn: 1, ts: 1, name: 'native', type: 'warn', level: 1, args: ['native message'] } as Message)
-    expect(getLogCache().at(-1)).toMatchObject({ source: 'native', plugin: undefined, type: 'warn' })
+    expect(exporter.records.at(-1)).toMatchObject({ source: 'native', plugin: undefined, type: 'warn' })
   })
 
   it('filters future logs by each output threshold while retaining previously cached entries', () => {
@@ -58,22 +55,22 @@ describe('WebUI log records', () => {
       ['warn', ['warn', 'error']],
       ['error', ['error']],
     ] as const) {
-      const before = getLogCache().length
+      const before = exporter.records.length
       setConfigLogLevel(level)
       exporter.levels.default = getLogLevel()
       logger.debug('debug')
       logger.info('info')
       logger.warn('warn')
       logger.error('error')
-      expect(getLogCache().slice(before).map(record => record.type)).toEqual(expected)
+      expect(exporter.records.slice(before).map(record => record.type)).toEqual(expected)
       expect(isDebugEnabled()).toBe(level === 'debug')
     }
-    expect(getLogCache()).toHaveLength(10)
+    expect(exporter.records).toHaveLength(10)
   })
 
   it('prints a Buffer given to %h as hex', () => {
     ctx.logger('bytes').info('received %h', Buffer.from('00ff10', 'hex'))
-    expect(getLogCache().at(-1)).toMatchObject({ content: 'received 00ff10' })
+    expect(exporter.records.at(-1)).toMatchObject({ content: 'received 00ff10' })
   })
 
   it.each([undefined, 'invalid', 'constructor'])('falls back to Info for invalid level %s', level => {

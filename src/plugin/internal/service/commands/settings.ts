@@ -4,21 +4,21 @@ import { DEFAULT_SETTINGS, type CommandSettings } from '../../../../universal/co
 import { normalizePlatformId } from '../../../../common/platform'
 
 export const CommandsSchema: Schema<CommandSettings> = Schema.object({
-  prefixes: Schema.array(Schema.string()).default(DEFAULT_SETTINGS.prefixes).description('指令前缀：消息以其中一个开头就算指令'),
-  bare: Schema.boolean().default(DEFAULT_SETTINGS.bare).description('不写前缀也算指令'),
-  denyNotice: Schema.boolean().default(true).description('没有权限的人使用指令时，回复“你没有权限使用这个指令。”；关闭后不回复'),
+  prefixes: Schema.array(Schema.string()).default(DEFAULT_SETTINGS.prefixes).description('指令前缀：消息以任一前缀开头时按指令匹配'),
+  bare: Schema.boolean().default(DEFAULT_SETTINGS.bare).description('允许不带前缀直接触发指令'),
+  denyNotice: Schema.boolean().default(true).description('无权限触发指令时回复“你没有权限使用这个指令。”；关闭后静默忽略'),
   owners: Schema.array(Schema.string()).default([])
-    .description('主人：能用所有指令的人。NTQQ 填 QQ 号，QQ 官方机器人填用户的 openid；选择所有平台时按用户 id 匹配'),
+    .description('主人：拥有全部指令权限。NTQQ 填 QQ 号，QQ 官方机器人填用户 openid；选全部平台时按用户 ID 匹配'),
   permissions: Schema.array(Schema.object({
     owner: Schema.string().default('').description('指令所属的插件条目'),
     command: Schema.string().required().min(1).description('指令原名'),
-    authority: Schema.union(['everyone', 'admin', 'owner']).required().description('谁能用'),
-  })).default([]).description('指令权限；没有单独设置时使用插件的默认权限'),
+    authority: Schema.union(['everyone', 'admin', 'owner']).required().description('使用权限'),
+  })).default([]).description('指令权限；未单独设置时沿用插件默认权限'),
   aliases: Schema.array(Schema.object({
     owner: Schema.string().default('').description('指令所属的插件条目'),
     command: Schema.string().required().min(1).description('指令原名'),
     aliases: Schema.array(Schema.string()).default([]).description('额外的指令别名'),
-  })).default([]).description('为每个指令设置多个别名，原名和插件自带的别名仍然有效'),
+  })).default([]).description('为指令添加自定义别名，原名与插件自带别名仍有效'),
 }) as Schema<CommandSettings>
 
 function normalizePermissions(rows: CommandSettings['permissions']) {

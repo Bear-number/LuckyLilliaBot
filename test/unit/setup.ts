@@ -24,10 +24,6 @@ vi.mock('@/main/config', () => ({
   })),
 }))
 
-vi.mock('@/main/log', () => ({
-  getLogCache: vi.fn(() => []),
-}))
-
 // isDevMode is read on import by the config service
 vi.mock('@/common/utils/environment', () => ({
   isDockerEnvironment: vi.fn(() => false),

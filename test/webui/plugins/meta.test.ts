@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  findConflicts, pendingReason, pluginDescription, pluginTitle, serviceLabel, waitingFor,
+  findConflicts, pendingReason, pluginDescription, pluginTitle, scopeSummary, serviceLabel, waitingFor,
 } from '@/plugin/internal/service/webui/FE/components/plugins/meta'
 import { PluginStatus } from '@/plugin/internal/service/webui/FE/types/plugins'
 
@@ -64,7 +64,7 @@ describe('pendingReason', () => {
   })
 
   it('points at the provider when it is switched off', () => {
-    expect(pendingReason(waiting('app'), [{ ...nt, disabled: true }])).toBe('需要先启用「NTQQ 协议」')
+    expect(pendingReason(waiting('app'), [{ ...nt, disabled: true }])).toBe('需要先启用 NTQQ 协议')
   })
 
   it('falls back to the bot service names, then the raw ones', () => {
@@ -90,5 +90,26 @@ describe('waitingFor', () => {
   it('has nobody to name while only services the bot brings up by itself are missing, or nothing is', () => {
     expect(waitingFor(waiting('database'), [nt])).toBeUndefined()
     expect(waitingFor({ ...waiting('app'), state: 'active' }, [nt])).toBeUndefined()
+  })
+})
+
+describe('scopeSummary', () => {
+  it('formats legacy flat scopes and multi-rule OR / AND scopes', () => {
+    expect(scopeSummary(undefined)).toBeUndefined()
+    expect(scopeSummary({ platforms: ['qq'], guilds: { mode: 'allow', ids: ['G1'] } })).toBe('仅限 QQ 官方机器人，仅限 1 个群')
+    expect(scopeSummary({
+      match: 'or',
+      rules: [
+        { platforms: ['qq'], guilds: { mode: 'allow', ids: ['G1'] }, direct: false },
+        { platforms: ['ntqq'], guilds: { mode: 'allow', ids: [] } },
+      ],
+    })).toBe('(仅限 QQ 官方机器人，仅限 1 个群，不含私聊) 或 (仅限 NTQQ，仅限 0 个群)')
+    expect(scopeSummary({
+      match: 'and',
+      rules: [
+        { platforms: ['ntqq'] },
+        { users: { mode: 'deny', ids: ['U1', 'U2'] } },
+      ],
+    })).toBe('(仅限 NTQQ) 且 (排除 2 个用户)')
   })
 })

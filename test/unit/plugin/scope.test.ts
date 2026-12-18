@@ -69,4 +69,57 @@ describe('plugin scopes', () => {
       }
     }
   })
+
+  it('combines multiple filter rules with OR and AND without affecting legacy flat scopes', () => {
+    // Example: (QQ official bot group G1, no direct) OR (NTQQ private chat only)
+    const orScope = normalizeScope({
+      match: 'or',
+      rules: [
+        { platforms: ['qq'], guilds: { mode: 'allow', ids: ['G1'] }, direct: false },
+        { platforms: ['ntqq'], guilds: { mode: 'allow', ids: [] } },
+      ],
+    })
+    expect(orScope).toEqual({
+      match: 'or',
+      rules: [
+        { platforms: ['qq'], guilds: { mode: 'allow', ids: ['G1'] }, direct: false },
+        { platforms: ['ntqq'], guilds: { mode: 'allow', ids: [] } },
+      ],
+    })
+    expect(acceptsScope(orScope, { ...group('G1'), platform: 'qq' })).toBe(true)
+    expect(acceptsScope(orScope, { ...group('G2'), platform: 'qq' })).toBe(false)
+    expect(acceptsScope(orScope, { ...direct('U1'), platform: 'qq' })).toBe(false)
+    expect(acceptsScope(orScope, direct('U1'))).toBe(true)
+    expect(acceptsScope(orScope, group('G1'))).toBe(false)
+
+    // AND across rules: must match all rules
+    const andScope = normalizeScope({
+      match: 'and',
+      rules: [
+        { platforms: ['ntqq'] },
+        { users: { mode: 'deny', ids: ['U2'] } },
+      ],
+    })
+    expect(acceptsScope(andScope, group('G1', 'U1'))).toBe(true)
+    expect(acceptsScope(andScope, group('G1', 'U2'))).toBe(false)
+    expect(acceptsScope(andScope, { ...group('G1', 'U1'), platform: 'qq' })).toBe(false)
+
+    // Top-level base condition + OR rules (base AND (rule1 OR rule2))
+    const hybrid = normalizeScope({
+      users: { mode: 'deny', ids: ['BAD'] },
+      match: 'or',
+      rules: [
+        { guilds: { mode: 'allow', ids: ['G1'] }, direct: false },
+        { guilds: { mode: 'allow', ids: ['G2'] }, direct: false },
+      ],
+    })
+    expect(acceptsScope(hybrid, group('G1', 'U1'))).toBe(true)
+    expect(acceptsScope(hybrid, group('G2', 'U1'))).toBe(true)
+    expect(acceptsScope(hybrid, group('G1', 'BAD'))).toBe(false)
+    expect(acceptsScope(hybrid, group('G3', 'U1'))).toBe(false)
+
+    // Single non-empty rule unwraps cleanly to a legacy flat scope; all-empty rules normalize to undefined
+    expect(normalizeScope({ match: 'or', rules: [{ platforms: ['qq'] }, {}] })).toEqual({ platforms: ['qq'] })
+    expect(normalizeScope({ match: 'or', rules: [{}, { platforms: [] }] })).toBeUndefined()
+  })
 })

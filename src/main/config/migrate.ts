@@ -90,7 +90,7 @@ export function migrateToInstances(log: MigrationLog) {
     log.info(`已把${what}迁到实例 ${name}（data/instances/${name}/）`)
     if (name !== DEFAULT_INSTANCE) log.info(`QQ ${name} 的配置和 ${DEFAULT_INSTANCE} 不同，单独放在实例 ${name}：用 --instance ${name} 启动就会用它`)
   }
-  log.info('登录方式沿用旧版的纯协议 · Linux，可以在 WebUI 的「NTQQ 协议」页更改')
+  log.info('登录方式沿用旧版的纯协议 · Linux，可在 WebUI 的 NTQQ 协议页更改')
   if (sources.size) log.info(`旧配置文件已改名为 *.bak：${[...sources].map(source => path.relative(DATA_DIR, source)).join('、')}`)
 }
 

@@ -19,20 +19,20 @@ export function catalogInstallToast(
   const jumpName = installed[0]?.name ?? entry.name
   if (enabled?.state === 'failed') {
     return {
-      message: `${reinstall ? '已重新安装' : '已安装'}「${label}」，但启用后运行出错：${enabled.error ?? '未知错误'}`,
+      message: `${reinstall ? '已重新安装' : '已安装'} ${label}，但启用后运行出错：${enabled.error ?? '未知错误'}`,
       type: 'error',
       jumpName,
     }
   }
   if (enabled) {
     return {
-      message: `${reinstall ? '已重新安装并启用' : '已安装并启用'}「${label}」`,
+      message: `${reinstall ? '已重新安装并启用' : '已安装并启用'} ${label}`,
       type: 'success',
       jumpName,
     }
   }
   return {
-    message: `${reinstall ? '已重新安装' : '已安装'}「${label}」`,
+    message: `${reinstall ? '已重新安装' : '已安装'} ${label}`,
     type: 'success',
     jumpName,
   }
@@ -56,7 +56,7 @@ export function planLocalInstallAction(
     return {
       kind: 'toast',
       toast: {
-        message: `已更新「${label}」${installed.version ? `至 v${installed.version}` : ''}`,
+        message: `已更新 ${label}${installed.version ? ` 至 v${installed.version}` : ''}`,
         type: 'success',
         jumpName,
       },
@@ -66,7 +66,7 @@ export function planLocalInstallAction(
   if (!target) {
     return {
       kind: 'toast',
-      toast: { message: `已安装「${label}」`, type: 'success', jumpName },
+      toast: { message: `已安装 ${label}`, type: 'success', jumpName },
     }
   }
   return { kind: 'enable', plugin: target, label, jumpName }

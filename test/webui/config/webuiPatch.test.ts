@@ -12,7 +12,7 @@ describe('the WebUI page connection settings', () => {
   })
 
   it('says who pinned it', () => {
-    expect(lockedBy({ path: 'webui.port', by: '--webui-port' })).toBe('由启动参数 --webui-port 指定，这里改不了')
-    expect(lockedBy({ path: 'webui.port', by: 'LLBOT_WEBUI_PORT' })).toBe('由环境变量 LLBOT_WEBUI_PORT 指定，这里改不了')
+    expect(lockedBy({ path: 'webui.port', by: '--webui-port' })).toBe('已由启动参数 --webui-port 锁定，无法在此修改')
+    expect(lockedBy({ path: 'webui.port', by: 'LLBOT_WEBUI_PORT' })).toBe('已由环境变量 LLBOT_WEBUI_PORT 锁定，无法在此修改')
   })
 })

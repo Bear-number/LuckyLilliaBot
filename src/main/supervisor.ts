@@ -111,7 +111,7 @@ export function supervise(options: SuperviseOptions): void {
           process.exit(code ?? 1)
         }
         log(`自动更新安装的 ${choice.runtime.version} 连续 ${MAX_FAILED_STARTS} 次启动失败，已移到 ${where}，改用自带的版本。` +
-          '配置可能已被新版本迁移过；问题解决后可以在「关于」页重新更新')
+          '配置可能已被新版本迁移过；问题解决后可以在关于页重新更新')
         start()
         return
       }

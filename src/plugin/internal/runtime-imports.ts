@@ -13,17 +13,16 @@ import * as m10 from "../../common/utils/port"
 import * as m11 from "../../main/config/index"
 import * as m12 from "../../main/config/legacyConfig"
 import * as m13 from "../../main/config/validate"
-import * as m14 from "../../main/log"
-import * as m15 from "../../main/manager/protocol"
-import * as m16 from "../host/index"
-import * as m17 from "../host/manifest"
-import * as m18 from "../host/renamed"
-import * as m19 from "../host/resolve-hook"
-import * as m20 from "../host/shared-packages"
-import * as m21 from "./adapter/adapterEntry"
-import * as m22 from "./adapter/settingsTemplate"
-import * as m23 from "../../universal/fallback"
-import * as m24 from "../../version"
+import * as m14 from "../../main/manager/protocol"
+import * as m15 from "../host/index"
+import * as m16 from "../host/manifest"
+import * as m17 from "../host/renamed"
+import * as m18 from "../host/resolve-hook"
+import * as m19 from "../host/shared-packages"
+import * as m20 from "./adapter/adapterEntry"
+import * as m21 from "./adapter/settingsTemplate"
+import * as m22 from "../../universal/fallback"
+import * as m23 from "../../version"
 import { registerBuiltinRuntime } from '../host/builtin-runtime'
 registerBuiltinRuntime({
   "common/configPaths.ts": m0,
@@ -40,15 +39,14 @@ registerBuiltinRuntime({
   "main/config/index.ts": m11,
   "main/config/legacyConfig.ts": m12,
   "main/config/validate.ts": m13,
-  "main/log.ts": m14,
-  "main/manager/protocol.ts": m15,
-  "plugin/host/index.ts": m16,
-  "plugin/host/manifest.ts": m17,
-  "plugin/host/renamed.ts": m18,
-  "plugin/host/resolve-hook.ts": m19,
-  "plugin/host/shared-packages.ts": m20,
-  "plugin/internal/adapter/adapterEntry.ts": m21,
-  "plugin/internal/adapter/settingsTemplate.ts": m22,
-  "universal/fallback.ts": m23,
-  "version.ts": m24,
+  "main/manager/protocol.ts": m14,
+  "plugin/host/index.ts": m15,
+  "plugin/host/manifest.ts": m16,
+  "plugin/host/renamed.ts": m17,
+  "plugin/host/resolve-hook.ts": m18,
+  "plugin/host/shared-packages.ts": m19,
+  "plugin/internal/adapter/adapterEntry.ts": m20,
+  "plugin/internal/adapter/settingsTemplate.ts": m21,
+  "universal/fallback.ts": m22,
+  "version.ts": m23,
 })

@@ -102,6 +102,7 @@ export function apply(ctx) {
 | HTTP API、Webhook | `ctx.webuiServer.route()` | `webuiServer` |
 | 扩展 Satori 内部接口 | `ctx.satori.internal()`，见 [Satori 内部接口](cross-platform.md#satori-内部接口) | `satori`（SDK `^1.1.0`） |
 | 日志 | `ctx.logger('插件名')` | 无 |
+| 读取最近的日志 | `ctx.logs.recent()`，见[读取最近的日志](basics.md#读取最近的日志) | `logs`（SDK `^1.3.0`） |
 
 插件直接运行在 Bot 的 Node.js 进程中（无沙箱）。本地安装或首次手动启用第三方插件时需要用户确认信任，从官方插件市场在线安装的新插件及其依赖会自动信任并启用；WebUI 模块随插件启用自动加载。配置、生效范围、消息顺序、多实例和热重载均由宿主统一管理。
 

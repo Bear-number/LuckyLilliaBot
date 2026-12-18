@@ -264,7 +264,7 @@ const SidebarDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
             </div>
             <div className="flex-1 min-w-0">
               <h3 id="sidebar-dialog-title" className="text-lg font-semibold text-theme">侧边栏</h3>
-              <p className="text-xs text-theme-hint">拖动或用箭头调整页面的顺序，把不常用的藏起来</p>
+              <p className="text-xs text-theme-hint">拖动或使用箭头调整顺序，可隐藏不常用的页面</p>
             </div>
             <button type="button" title="关闭" aria-label="关闭" onClick={onClose} className="p-2 shrink-0 text-theme-muted hover:text-theme hover:bg-theme-item rounded-lg transition-colors">
               <X size={20} />
@@ -308,10 +308,10 @@ const SidebarDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
                       {owner && owner !== page.title && <span className="hidden sm:inline text-xs font-normal text-theme-hint ml-2">{owner}</span>}
                     </span>
                     <div className="flex items-center flex-shrink-0">
-                      <button type="button" data-move={`${key}:-1`} title="上移" aria-label={`把「${page.title}」上移`} disabled={saving || index === 0} onClick={() => move(index, -1)} className={arrow}>
+                      <button type="button" data-move={`${key}:-1`} title="上移" aria-label={`上移 ${page.title}`} disabled={saving || index === 0} onClick={() => move(index, -1)} className={arrow}>
                         <ArrowUp size={16} />
                       </button>
-                      <button type="button" data-move={`${key}:1`} title="下移" aria-label={`把「${page.title}」下移`} disabled={saving || index === rows.length - 1} onClick={() => move(index, 1)} className={arrow}>
+                      <button type="button" data-move={`${key}:1`} title="下移" aria-label={`下移 ${page.title}`} disabled={saving || index === rows.length - 1} onClick={() => move(index, 1)} className={arrow}>
                         <ArrowDown size={16} />
                       </button>
                     </div>
@@ -330,7 +330,7 @@ const SidebarDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
                           disabled={saving}
                           onChange={e => toggle(key, e.target.checked)}
                           className="switch-toggle"
-                          aria-label={`在侧边栏显示「${page.title}」`}
+                          aria-label={`在侧边栏显示 ${page.title}`}
                           title={hidden ? '在侧边栏显示' : '从侧边栏隐藏'}
                         />
                       )}
@@ -340,7 +340,7 @@ const SidebarDialog: React.FC<{ onClose(): void }> = ({ onClose }) => {
               })}
             </div>
             <p className="text-xs text-theme-muted mt-3">
-              排在最上面、没隐藏的页面，是直接打开 WebUI 地址时先显示的页面。隐藏的页面只是不在侧边栏里列出；停用的插件的页面不在这里，启用后回到原来的位置
+              首个未隐藏的页面将作为默认首页。隐藏仅影响侧边栏显示；已停用插件的页面会在重新启用后恢复原位。
             </p>
           </div>
 

@@ -87,18 +87,18 @@ export function parsePluginConfigSpec(raw: string): StartupPluginConfig {
   const { plugin: rawPlugin, fieldPath } = splitConfigTarget(lhs)
   const plugin = rawPlugin.trim()
   if (plugin.startsWith('builtin:')) {
-    if (!BUILTIN_NAME.test(plugin)) throw new Error(`--plugin-config 插件名「${plugin}」无效`)
+    if (!BUILTIN_NAME.test(plugin)) throw new Error(`--plugin-config 插件名 ${plugin} 无效`)
   } else if (!isPackageName(plugin)) {
-    throw new Error(`--plugin-config 插件名「${plugin}」无效，请填写短名、builtin:<名称> 或 npm 包名`)
+    throw new Error(`--plugin-config 插件名 ${plugin} 无效，请填写短名、builtin:<名称> 或 npm 包名`)
   }
   const normalizedPlugin = plugin.startsWith('builtin:') ? plugin : currentPackageName(plugin)
 
   if (fieldPath !== undefined) {
     const trimmedPath = fieldPath.trim()
-    if (!trimmedPath) throw new Error(`--plugin-config「${lhs}」缺少字段名`)
+    if (!trimmedPath) throw new Error(`--plugin-config ${lhs} 缺少字段名`)
     const segments = trimmedPath.split('.')
     if (segments.some(segment => !segment || FORBIDDEN_PATH_SEGMENTS.has(segment))) {
-      throw new Error(`--plugin-config 字段路径「${trimmedPath}」无效`)
+      throw new Error(`--plugin-config 字段路径 ${trimmedPath} 无效`)
     }
     return { plugin: normalizedPlugin, patch: { kind: 'set', path: segments, raw: rhs } }
   }
@@ -225,7 +225,7 @@ function declarations(sources: readonly PluginLaunchSource[], kind: Kind, warn: 
 function pathPatch(target: string, fieldPath: string, raw: string, name: string): StartupPluginConfig {
   const segments = fieldPath.trim().split('.')
   if (segments.some(segment => !segment || FORBIDDEN_PATH_SEGMENTS.has(segment))) {
-    throw new Error(`${target} 的 ${name} 对应的字段「${fieldPath}」无效`)
+    throw new Error(`${target} 的 ${name} 对应的字段 ${fieldPath} 无效`)
   }
   return { plugin: target, patch: { kind: 'set', path: segments, raw } }
 }
@@ -360,7 +360,7 @@ export function resolvePluginConfigTarget(
   if (rawTarget.startsWith('builtin:')) {
     if (builtins.includes(rawTarget)) return rawTarget
     const names = builtins.map(name => name.slice('builtin:'.length)).join('、')
-    throw new Error(`找不到内置插件「${rawTarget}」，可用内置插件：${names}`)
+    throw new Error(`找不到内置插件 ${rawTarget}，可用内置插件：${names}`)
   }
   const canonical = currentPackageName(rawTarget)
   if (canonical.includes('/')) return canonical
@@ -385,7 +385,7 @@ export function resolvePluginConfigTarget(
   })
   if (suffixMatches.length === 1) return suffixMatches[0]
   if (suffixMatches.length > 1) {
-    throw new Error(`插件短名「${rawTarget}」匹配到多个插件（${suffixMatches.join('、')}），请填写完整包名`)
+    throw new Error(`插件短名 ${rawTarget} 匹配到多个插件（${suffixMatches.join('、')}），请填写完整包名`)
   }
 
   for (const candidate of officialCandidates) {

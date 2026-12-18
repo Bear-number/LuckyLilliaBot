@@ -9,8 +9,8 @@ export const builtin: BuiltinPlugin = {
     category: 'tool',
     icon: 'layout-dashboard',
     description: {
-      zh: '首页：运行时间、LLBot 和系统的资源占用，别的插件也往这里放卡片',
-      en: 'The front page: uptime and resource usage of LLBot and the machine, and the cards other plugins put there',
+      zh: '展示运行时间、进程与系统资源占用，并汇总各插件的状态卡片',
+      en: 'Displays uptime, process and system resource usage, and status cards contributed by plugins',
     },
   },
 }

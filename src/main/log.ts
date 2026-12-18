@@ -1,36 +1,37 @@
 import path from 'node:path'
-import { Context, Formatter, Logger } from 'cordis'
+import { Context, Formatter, Logger, Service } from 'cordis'
 import { appendFile, stat } from 'node:fs'
 import { LOG_DIR } from '@/common/globalVars'
 import { noop, Time } from 'cosmokit'
 import { Exporter, Message } from 'cordis'
 import { inspect } from 'node:util'
+import type { LogQuery, LogRecord, Logs } from '@luckylillia-dev/plugin-sdk'
 import { getLogLevel } from '@/common/logger'
 import { logFilename, pruneOldLogs } from './logFiles'
-
-declare module 'cordis' {
-  interface Events {
-    'llob/log': (record: LogRecord) => void
-  }
-}
-
-export interface LogRecord {
-  timestamp: number
-  type: string
-  source: string
-  plugin?: { id: string; name: string; title: string }
-  content: string
-  dateTimeStr: string
-}
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024
 const MAX_ENTRIES = 10000
 
 const LOG_CACHE_SIZE = 800
-const logCache: LogRecord[] = []
 
-export function getLogCache(): LogRecord[] {
-  return logCache
+const copyRecord = (record: LogRecord): LogRecord => ({ ...record, plugin: record.plugin && { ...record.plugin } })
+
+/** `ctx.logs`: the records the exporter keeps. The exporter mounts it, so it is up whether the WebUI runs or not. */
+class LogsService extends Service implements Logs {
+  constructor(ctx: Context, private readonly records: readonly LogRecord[]) {
+    super(ctx, 'logs')
+  }
+
+  recent(query: LogQuery = {}): LogRecord[] {
+    const { plugin, types, since, limit } = query
+    const matched = this.records.filter(record =>
+      (plugin === undefined || record.plugin?.id === plugin || record.plugin?.name === plugin)
+      && (!types || types.includes(record.type))
+      && (since === undefined || record.timestamp > since))
+    // Not slice(-limit): that keeps everything for 0
+    const kept = limit === undefined ? matched : matched.slice(Math.max(0, matched.length - Math.max(0, Math.floor(limit))))
+    return kept.map(copyRecord)
+  }
 }
 
 const inspectFormatter: Formatter = (value, target) => {
@@ -54,6 +55,8 @@ export default class Log implements Exporter {
     align?: 'left' | 'right'
   }
   formatters: Record<string, Formatter>
+  /** The latest records, oldest first: what ctx.logs serves. Its own copies, out of reach of llob/log listeners */
+  readonly records: LogRecord[] = []
 
   constructor(public ctx: Context) {
     this.exportFile = true
@@ -82,6 +85,7 @@ export default class Log implements Exporter {
       this.exportFile = input.log!
     })
 
+    ctx.use(LogsService, this.records)
     ctx.logger.exporter(this)
   }
 
@@ -100,9 +104,9 @@ export default class Log implements Exporter {
       dateTimeStr,
     }
 
-    logCache.push(logRecord)
-    if (logCache.length > LOG_CACHE_SIZE) {
-      logCache.shift()
+    this.records.push(copyRecord(logRecord))
+    if (this.records.length > LOG_CACHE_SIZE) {
+      this.records.shift()
     }
 
     this.ctx.parallel('llob/log', logRecord)

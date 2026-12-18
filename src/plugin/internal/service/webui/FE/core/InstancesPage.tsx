@@ -262,7 +262,7 @@ const InstancesPage: React.FC = () => {
       {missingCurrent && (
         <div className="flex items-center gap-2.5 px-4 py-3 rounded-2xl bg-amber-50 dark:bg-amber-900/25 border border-amber-200 dark:border-amber-800/60 text-sm text-amber-700 dark:text-amber-300">
           <AlertCircle size={16} className="flex-shrink-0" />
-          <span>当前地址对应的实例「{current}」不存在，可在下方切换其他实例或新建实例。</span>
+          <span>当前地址对应的实例 {current} 不存在，可在下方切换其他实例或新建实例。</span>
         </div>
       )}
       <div className="card p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
@@ -580,7 +580,7 @@ const InstancesPage: React.FC = () => {
                 className="relative glass glass-thick glass-dense r-window glass-pop w-full max-w-md max-h-[90vh] overflow-y-auto"
               >
                 <div className="flex items-start justify-between gap-2 p-4 sm:p-5 hairline-b">
-                  <h3 id="rename-instance-title" className="text-base sm:text-lg font-semibold text-theme min-w-0 break-words [overflow-wrap:anywhere]">重命名实例「{renamingTarget.name}」</h3>
+                  <h3 id="rename-instance-title" className="text-base sm:text-lg font-semibold text-theme min-w-0 break-words [overflow-wrap:anywhere]">重命名实例 {renamingTarget.name}</h3>
                   <button type="button" onClick={() => !renaming && setRenamingTarget(null)} aria-label="关闭" className="p-1 shrink-0 text-theme-hint hover:text-theme">
                     <X size={20} />
                   </button>
@@ -636,7 +636,7 @@ const InstancesPage: React.FC = () => {
             <div className="fixed inset-0 z-[10000] flex items-center justify-center p-4">
               <div className="absolute inset-0 scrim" onClick={() => !deleting && setDeletingTarget(null)} />
               <div role="dialog" aria-modal="true" aria-labelledby="delete-instance-title" className="relative glass glass-thick glass-dense r-panel glass-pop w-full max-w-sm max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4">
-                <h3 id="delete-instance-title" className="text-base sm:text-lg font-semibold text-theme break-words [overflow-wrap:anywhere]">删除实例「{deletingTarget.name}」</h3>
+                <h3 id="delete-instance-title" className="text-base sm:text-lg font-semibold text-theme break-words [overflow-wrap:anywhere]">删除实例 {deletingTarget.name}</h3>
                 {deletingActive && (
                   <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-900/25 border border-amber-200 dark:border-amber-800/60 text-amber-700 dark:text-amber-300 text-xs leading-relaxed">
                     <AlertCircle size={15} className="flex-shrink-0 mt-0.5" />

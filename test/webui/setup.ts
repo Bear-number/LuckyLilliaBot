@@ -24,10 +24,6 @@ vi.mock('@/common/config', () => ({
   })),
 }))
 
-vi.mock('@/main/log', () => ({
-  getLogCache: vi.fn(() => []),
-}))
-
 vi.mock('@/common/utils/environment', () => ({
   isDockerEnvironment: vi.fn(() => false),
   isDevMode: vi.fn(() => false),

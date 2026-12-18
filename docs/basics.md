@@ -150,6 +150,30 @@ export default class Greetings extends Service {
 
 同一服务域不能注册同名服务。两个启用条目提供同名服务时，WebUI 提示冲突，后注册者可能失败。服务需要多实例时，应设计服务域或自己的实例 API，不能仅复制同名提供者。
 
+### 读取最近的日志
+
+宿主启动时就提供 `logs` 服务，不依赖 WebUI。它随 SDK `^1.3.0` 加入：把 `peerDependencies` 写成 `^1.3.0`，自带更早 SDK 的 Bot 会把插件标为「版本不兼容」而不加载。在 `inject` 中声明 `logs` 后，`ctx.logs.recent(query?)` 返回内存中最近的日志（最多 800 条），旧的在前；返回的是副本，修改不会影响宿主的缓存：
+
+```ts
+export const inject = ['commands', 'logs']
+
+export function apply(ctx: Context) {
+  ctx.command('近期错误', '最近 5 条错误日志', { authority: 'owner' }).action(() => {
+    const records = ctx.logs.recent({ types: ['error'], limit: 5 })
+    return records.map(record => `${record.dateTimeStr} ${record.content}`).join('\n') || '没有错误'
+  })
+}
+```
+
+| `query` 字段 | 作用 |
+|---|---|
+| `plugin` | 插件条目 id 或包名（内置插件为 `builtin:<名称>`），只保留该插件写的日志 |
+| `types` | 只保留这些级别，如 `['warn', 'error']` |
+| `since` | 只保留该时间戳（毫秒）之后的，不含等于 |
+| `limit` | 最多返回多少条，保留最新的 |
+
+每条记录（`LogRecord`）含 `timestamp`、`type`（级别）、`source`（`ctx.logger()` 的名称）、`plugin`（写这条日志的插件条目 `{ id, name, title }`，宿主自身的日志没有）、`content` 和 `dateTimeStr`。新日志还会触发 `llob/log` 事件，参数结构相同。日志可能含有其他插件或账号的信息，不要原样发到群聊或公开接口。
+
 ### 可选媒体转换
 
 安装并启用 `@luckylillia-dev/plugin-ffmpeg` 后可通过 `ctx.ffmpeg` 调用媒体能力：`version()` / `silkVersion?.()`（插件 1.1+ 原生 SILK 能力）、`probe()` 读取媒体信息、`decodeAudio()` / `encodeAudio()` / `transcodeAudio()` 转换音频（1.1+ 支持 QQ/Skype SILK 解码）、`thumbnail()` 生成 PNG 封面，SDK 导出对应的 `FFmpegAPI`、`FFmpegAudioFormat` 和 `FFmpegMediaInfo` 类型。该插件非内置，仅部分功能需要时建议用局部 `ctx.inject(['ffmpeg'], ...)` 挂载，核心功能完全依赖时再写入顶层 `inject` 和 `llbot.dependencies`。

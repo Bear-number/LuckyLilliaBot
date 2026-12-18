@@ -7,7 +7,7 @@ export { createLogsRoutes }
 /** builtin:logs: the log stream its page (`client/`) shows. */
 export const Logs = {
   name: 'builtin:logs',
-  inject: ['webuiServer'],
+  inject: ['webuiServer', 'logs'],
   apply(ctx: Context) {
     ctx.webuiServer.route('/api/logs', new Hono().route('/api', createLogsRoutes(ctx)))
   },

@@ -138,13 +138,13 @@ const SlotLayoutSettings: React.FC<{
                   <p className="text-xs text-theme-hint truncate">{provider}{plugin?.state !== 'active' ? ' · 未运行' : ''}</p>
                 </div>
                 <div className="flex items-center shrink-0">
-                  <button type="button" title="上移" aria-label={`把「${label}」上移`} disabled={saving || index === 0}
+                  <button type="button" title="上移" aria-label={`上移 ${label}`} disabled={saving || index === 0}
                     onClick={() => layout.move(slot.name, index, index - 1)} className={arrow}><ArrowUp size={16} /></button>
-                  <button type="button" title="下移" aria-label={`把「${label}」下移`} disabled={saving || index === rows.length - 1}
+                  <button type="button" title="下移" aria-label={`下移 ${label}`} disabled={saving || index === rows.length - 1}
                     onClick={() => layout.move(slot.name, index, index + 1)} className={arrow}><ArrowDown size={16} /></button>
                 </div>
                 <input type="checkbox" className="switch-toggle shrink-0" checked={!hidden} disabled={saving}
-                  aria-label={`显示「${label}」`} onChange={event => layout.toggle(slot.name, key, event.target.checked)} />
+                  aria-label={`显示 ${label}`} onChange={event => layout.toggle(slot.name, key, event.target.checked)} />
               </div>
             )
           })}

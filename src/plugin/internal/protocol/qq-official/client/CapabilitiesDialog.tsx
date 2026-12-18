@@ -96,7 +96,7 @@ const CapabilitiesDialog: React.FC<CapabilitiesDialogProps> = ({ onClose, onAckn
                 接收全量消息（免 @ 触发）
               </h4>
               <p>
-                默认只接收 <strong className="font-semibold text-theme">@机器人</strong> 的消息；如果希望机器人无需 @ 也能收到群聊消息，需要在群内将「机器人可获取的群聊消息范围」设置为<strong className="font-semibold text-theme">获取群内全部消息</strong>。
+                默认只接收 <strong className="font-semibold text-theme">@机器人</strong> 的消息；如果希望机器人无需 @ 也能收到群聊消息，需要在群内将<strong className="font-semibold text-theme">机器人可获取的群聊消息范围</strong>设置为<strong className="font-semibold text-theme">获取群内全部消息</strong>。
                 注意：<strong className="font-semibold text-theme">免 @ 获取全量消息只能由群主设置</strong>。
               </p>
             </section>

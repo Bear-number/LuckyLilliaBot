@@ -1,5 +1,5 @@
 import { Context } from 'cordis'
-import { getLogCache, LogRecord } from '../../../../main/log'
+import type { LogRecord } from '@luckylillia-dev/plugin-sdk'
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 
@@ -13,7 +13,7 @@ export function createLogsRoutes(ctx: Context): Hono {
         event: 'connected'
       })
 
-      for (const record of getLogCache()) {
+      for (const record of ctx.logs.recent()) {
         stream.writeSSE({
           data: JSON.stringify(record)
         })

@@ -462,14 +462,18 @@ export interface PluginEntryStatus {
   messages?: boolean
   /** Its saved position in the message processing order. */
   rank?: number
-  scope?: {
-    platforms?: string[]
-    bots?: string[]
-    guilds?: { mode: 'allow' | 'deny'; ids: string[] }
-    users?: { mode: 'allow' | 'deny'; ids: string[] }
-    direct?: boolean
-  }
+  scope?: PluginEntryScope
   listenerError?: { at: number; message: string; count: number }
+}
+
+export interface PluginEntryScope {
+  platforms?: string[]
+  bots?: string[]
+  guilds?: { mode: 'allow' | 'deny'; ids: string[] }
+  users?: { mode: 'allow' | 'deny'; ids: string[] }
+  direct?: boolean
+  match?: 'and' | 'or'
+  rules?: PluginEntryScope[]
 }
 
 /**

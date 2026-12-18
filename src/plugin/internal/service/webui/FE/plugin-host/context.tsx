@@ -200,7 +200,7 @@ export class PluginBoundary extends React.Component<BoundaryProps, { error: Erro
     if (this.state.error && passThrough !== undefined) return passThrough
     if (this.state.error) {
       const plugin = usePluginList.getState().plugins?.find(entry => entry.name === owner)
-      const text = `插件「${plugin ? pluginTitle(plugin) : owner}」的界面出错了：${this.state.error.message}`
+      const text = `插件 ${plugin ? pluginTitle(plugin) : owner} 界面渲染出错：${this.state.error.message}`
       if (inline) {
         return (
           <span className="inline-flex items-center gap-2 max-w-full text-xs text-red-500" title={text}>

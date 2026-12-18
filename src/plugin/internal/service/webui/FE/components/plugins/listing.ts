@@ -5,13 +5,13 @@ export type CategoryKey = 'protocol' | 'adapter' | 'chat' | 'tool' | 'service' |
 
 /** The categories of the plugin page, in order; `llbot.category` names one (plugin-sdk's PluginCategory). */
 export const CATEGORIES: { key: CategoryKey; label: string; hint: string }[] = [
-  { key: 'protocol', label: '协议端', hint: '登录账号、把平台连进来，其他插件都通过它们收发消息' },
-  { key: 'adapter', label: '适配器', hint: '让 Koishi、NoneBot 等框架通过 OneBot、Satori、Milky 等协议接入' },
-  { key: 'chat', label: '消息互动', hint: '收到消息后做出回应：自动回复、复读、小游戏' },
-  { key: 'tool', label: '工具', hint: '为自己启用的功能：WebQQ、通知、黑名单' },
-  { key: 'service', label: '依赖组件', hint: '给其他插件提供服务，按需启用' },
-  { key: 'theme', label: '主题', hint: '改变 WebUI 的配色、背景和界面样式' },
-  { key: 'other', label: '其他', hint: '不属于以上分类的，以及没写分类的插件' },
+  { key: 'protocol', label: '协议端', hint: '连接消息平台，供其他插件收发消息' },
+  { key: 'adapter', label: '适配器', hint: '让 Koishi、NoneBot 等外部框架通过 OneBot、Satori、Milky 等协议接入' },
+  { key: 'chat', label: '消息互动', hint: '响应聊天消息：自动回复、复读、娱乐互动等' },
+  { key: 'tool', label: '工具', hint: '实用扩展功能：WebQQ、通知、黑名单等' },
+  { key: 'service', label: '依赖组件', hint: '为其他插件提供基础能力，按需启用' },
+  { key: 'theme', label: '主题', hint: '自定义 WebUI 的配色、背景和界面样式' },
+  { key: 'other', label: '其他', hint: '未归入以上分类的插件' },
 ]
 
 const RANK = new Map(CATEGORIES.map((category, index) => [category.key, index]))

@@ -67,7 +67,7 @@ async function onLoad() {
   const stop = installHostLifecycle(() => ctx.fiber.dispose(), error => getLogger('main').error(error))
 
   // Awaited: until their exporters are in, log lines go nowhere (the migration below logs what it moved).
-  // Each awaits to the exporter itself: both load at once, neither injecting a service
+  // Log also provides ctx.logs, here rather than in builtin:logs so it stays up with the WebUI off
   const log = await ctx.use(Log)
   const consoleExporter = await ctx.use(LoggerConsole, {
     // 2 = INFO, 3 = DEBUG

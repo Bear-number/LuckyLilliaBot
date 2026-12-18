@@ -27,11 +27,11 @@ function currentMirrors(mirrors: string[]): string[] {
 
 export const MarketSchema: Schema<MarketSettings> = Schema.object({
   registry: Schema.string().role('link').default('https://registry.npmjs.org')
-    .description('主源：查插件目录、检查更新时先问它，一般用 npm 官方源 https://registry.npmjs.org。连不上时改问镜像源，用版本最新的那个'),
+    .description('主源：优先用于获取插件目录和检查更新（默认 npm 官方源 https://registry.npmjs.org）；不可用时回退至镜像源并取最新版本'),
   mirrors: Schema.array(Schema.string().role('link')).default(DEFAULT_MIRRORS)
-    .description('下载候选源：包含 npm 镜像及 LuckyLillia CNB 制品库。安装插件和依赖时按顺序查找所需版本，都没有再用主源；自定义列表需保留 CNB 才能安装仅在 CNB 发布的包'),
+    .description('下载候选源：包含 npm 镜像及 LuckyLillia CNB 制品库。安装插件和依赖时按顺序查找所需版本，未命中时回退主源；自定义列表需保留 CNB 才能安装仅在 CNB 发布的包'),
   catalog: Schema.string().default(MARKET_PACKAGE)
-    .description('提供插件列表和已审核版本的 npm 目录包，不清楚时保持默认即可'),
+    .description('提供插件列表和已审核版本的 npm 目录包，无特殊需求保持默认即可'),
   githubMirrors: Schema.array(Schema.string().role('link')).default(DEFAULT_GITHUB_MIRRORS)
     .description('GitHub 下载镜像前缀，按顺序尝试，最后直连 GitHub。支持 /github/ 等路径；留空仅直连'),
 })
@@ -74,13 +74,13 @@ export const marketSettings: BuiltinConfig<MarketSettings> = {
   },
   check(value) {
     const issues: { path: string[]; message: string }[] = []
-    if (!isWebUrl(value.registry)) issues.push({ path: ['registry'], message: '要填 http:// 或 https:// 开头的有效地址' })
+    if (!isWebUrl(value.registry)) issues.push({ path: ['registry'], message: '请填写 http:// 或 https:// 开头的有效地址' })
     for (const [index, mirror] of (value.mirrors ?? []).entries()) {
-      if (!isWebUrl(mirror)) issues.push({ path: ['mirrors', String(index)], message: '要填 http:// 或 https:// 开头的有效地址' })
+      if (!isWebUrl(mirror)) issues.push({ path: ['mirrors', String(index)], message: '请填写 http:// 或 https:// 开头的有效地址' })
     }
-    if (!isPackageName(value.catalog)) issues.push({ path: ['catalog'], message: '要填有效的 npm 包名，不能包含版本、URL 或文件路径' })
+    if (!isPackageName(value.catalog)) issues.push({ path: ['catalog'], message: '请填写有效的 npm 包名，不能包含版本、URL 或文件路径' })
     for (const [index, mirror] of (value.githubMirrors ?? []).entries()) {
-      if (!isGitHubMirror(mirror)) issues.push({ path: ['githubMirrors', String(index)], message: '要填不含凭据、查询参数和片段的 HTTPS 镜像前缀，可包含路径' })
+      if (!isGitHubMirror(mirror)) issues.push({ path: ['githubMirrors', String(index)], message: '请填写不含凭据、查询参数和片段的 HTTPS 镜像前缀，可包含路径' })
     }
     return issues
   },

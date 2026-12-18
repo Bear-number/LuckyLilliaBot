@@ -119,14 +119,14 @@ const PluginConfigDialog: React.FC<PluginConfigDialogProps> = ({ plugin: opened,
         await savePluginConfig(plugin.id, value, { ifRev: description?.rev, clear: [...cleared.current] })
       }
       if (layout.changed) usePluginList.setState({ prefs: await patchUiPrefs(layout.patch) })
-      if (saveConfig) showToast('配置已保存，已按新配置生效', 'success')
-      else if (layout.changed) showToast('卡片设置已保存，立刻生效', 'success')
-      else if (scopeChanged) showToast('生效范围已保存，立刻生效', 'success')
+      if (saveConfig) showToast('配置已保存并生效', 'success')
+      else if (layout.changed) showToast('卡片设置已保存', 'success')
+      else if (scopeChanged) showToast('生效范围已保存', 'success')
       onClose()
     } catch (e) {
       if (e instanceof ConfigRejectedError) {
         setErrors(Object.fromEntries(e.issues.map(issue => [issue.path.join('.'), issue.message])))
-        showToast('有配置项没通过校验', 'error')
+        showToast('存在未通过校验的配置项', 'error')
       } else if (e instanceof ConfigConflictError) {
         const fresh = await describePlugin(plugin.id).catch(() => null)
         if (fresh) {
@@ -134,7 +134,7 @@ const PluginConfigDialog: React.FC<PluginConfigDialogProps> = ({ plugin: opened,
           setDefaults(fresh.defaults)
           setValue(formValue(fresh, node))
         }
-        showToast('配置在别处被改过，已重新载入最新值', 'error')
+        showToast('配置已在其他位置修改，已重新加载最新值', 'error')
       } else {
         showToast(e instanceof Error ? e.message : '保存失败', 'error')
       }
@@ -182,7 +182,7 @@ const PluginConfigDialog: React.FC<PluginConfigDialogProps> = ({ plugin: opened,
                   生效范围
                 </summary>
                 <div className="mt-3 space-y-3">
-                  <p className="text-xs text-theme-muted">范围外的消息和事件不交给这个插件，它的指令在范围外也不响应。保存后立刻生效，不用重启插件。</p>
+                  <p className="text-xs text-theme-muted">范围外的消息、事件与指令不会分发给该插件。保存后立即生效，无需重启。</p>
                   <ScopeEditor value={scope} onChange={setScope} />
                 </div>
               </details>
@@ -191,13 +191,13 @@ const PluginConfigDialog: React.FC<PluginConfigDialogProps> = ({ plugin: opened,
             {ready && loadError && <p className="text-sm text-red-500 break-words [overflow-wrap:anywhere]">加载配置失败：{loadError}</p>}
             {settingsPage && (
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 p-3 rounded-xl bg-theme-item text-sm">
-                <p className="flex-1 min-w-0 text-theme-secondary">它的设置在自己的页面里</p>
+                <p className="flex-1 min-w-0 text-theme-secondary">该插件在独立页面中配置</p>
                 <button type="button" onClick={() => { onClose(); window.location.hash = settingsPage }} className="btn-glass text-sm self-end sm:self-auto whitespace-nowrap flex-shrink-0">
                   打开设置页
                 </button>
               </div>
             )}
-            {ready && !loadError && !configurable && !settingsPage && !hasLayout && <p className="text-sm text-theme-secondary text-center py-6">这个插件没有可配置项</p>}
+            {ready && !loadError && !configurable && !settingsPage && !hasLayout && <p className="text-sm text-theme-secondary text-center py-6">该插件暂无可配置项</p>}
             {ready && hasLayout && <SlotLayoutSettings layout={layout} plugins={plugins} saving={saving} />}
             {ready && !loadError && configurable && (
               <div className="space-y-5">

@@ -76,7 +76,7 @@ const LocalInstallDialog: React.FC<Props> = ({ scanning, busy, onScan, onClose, 
             <p className="text-xs text-theme-muted leading-relaxed">也可以将解压后的插件放入目录，再点击扫描。每个插件放在独立文件夹内，扫描到的新插件会提示确认启用。</p>
           </div>
           <SlotOutlet name="plugins.install" props={{ onInstalled, disabled: scanning }}>
-            <p className="text-sm text-theme-secondary">启用「插件市场」后可上传插件包。</p>
+            <p className="text-sm text-theme-secondary">启用插件市场后可上传插件包。</p>
           </SlotOutlet>
         </div>
         <div className="px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hairline-t">

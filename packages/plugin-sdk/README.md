@@ -1,9 +1,9 @@
-# @luckylillia/plugin-sdk
+# @luckylillia-dev/plugin-sdk
 
 编写 [LuckyLillia Bot](https://github.com/LuckyLilliaDev/LuckyLilliaBot) 插件用的 SDK。插件就是一个 [cordis](https://github.com/cordiverse/cordis) 插件，跑在 Bot 进程里。
 
 ```sh
-npm install -D @luckylillia/plugin-sdk
+npm install -D @luckylillia-dev/plugin-sdk
 ```
 
 `cordis`、`schemastery`、`@satorijs/element` 和 `@satorijs/protocol` 已声明为 SDK 的 `peerDependencies`，npm 7 及以上默认会自动安装，无需逐个列出。插件运行时，Bot 会将这些共享依赖统一解析到宿主使用的同一份运行时。
@@ -18,7 +18,7 @@ npm install -D @luckylillia/plugin-sdk
   "version": "1.0.0",
   "type": "module",
   "main": "lib/index.js",
-  "peerDependencies": { "@luckylillia/plugin-sdk": "^1.0.0" },
+  "peerDependencies": { "@luckylillia-dev/plugin-sdk": "^1.0.0" },
   "llbot": { "description": "打个招呼", "icon": "hand" }
 }
 ```
@@ -26,7 +26,7 @@ npm install -D @luckylillia/plugin-sdk
 `src/index.ts`：
 
 ```ts
-import { Context, Schema } from '@luckylillia/plugin-sdk'
+import { Context, Schema } from '@luckylillia-dev/plugin-sdk'
 
 export const name = 'hello'
 export const inject = ['std:timer']
@@ -55,9 +55,9 @@ export function apply(ctx: Context, config: Config) {
 
 在 `llbot.details` 填写包内 Markdown 路径（如 `README.md`），在 `llbot.screenshots` 填写图片路径或 `{ src, caption }` 数组，并把这些文件包含在 npm 发布产物中。统一插件卡片始终提供 Info，使用同一个详情弹框；未声明详情和截图时，列表直接展示已有元数据，不发详情请求。主标题使用 `llbot.title`（未安装项使用目录的 `title`），与作者等信息固定在弹框顶部，不随正文滚动；其下依次展示简介、截图。简介立即显示，不等待详情加载。插件列表读取已安装包的 Markdown，放在截图之后默认折叠的「完整说明」中，用户可展开阅读，读取失败可重试。若 Markdown 的第一个内容块是一级标题，详情中省略该块，避免重复显示主标题；后续标题和其他内容保留，源文件不变。未安装项直接使用已有目录数据，不额外请求详情或远端 README。图片按其地址正常加载，可点击放大。
 
-开发插件页扩展时，`@luckylillia/plugin-sdk/webui` 的 `PluginsViewProps.showDetails(source)` 可打开宿主详情弹框；`PluginDetailsSource` 提供包名、标题等元数据及截图，可选的 `load()` 返回 `{ markdown?, base, screenshots }`。不提供加载函数时直接展示已有数据；提供时由宿主统一处理加载和重试，图片展示同样由宿主负责。
+开发插件页扩展时，`@luckylillia-dev/plugin-sdk/webui` 的 `PluginsViewProps.showDetails(source)` 可打开宿主详情弹框；`PluginDetailsSource` 提供包名、标题等元数据及截图，可选的 `load()` 返回 `{ markdown?, base, screenshots }`。不提供加载函数时直接展示已有数据；提供时由宿主统一处理加载和重试，图片展示同样由宿主负责。
 
-`@luckylillia/plugin-sdk/webui` 的 `PluginMetaRow` 可复用同一元数据行：传入 `title` 及可选的 `category`、`author`、`packageName`、`repository`，通过 `children` 添加紧跟包/仓库链接的内容，例如 Info 按钮。组件只展示已有数据，不发起请求。
+`@luckylillia-dev/plugin-sdk/webui` 的 `PluginMetaRow` 可复用同一元数据行：传入 `title` 及可选的 `category`、`author`、`packageName`、`repository`，通过 `children` 添加紧跟包/仓库链接的内容，例如 Info 按钮。组件只展示已有数据，不发起请求。
 
 卸载确认弹框默认勾选「保留配置」。保留时，重新安装会恢复各条目的配置和生效范围，插件保持停用，启用时需重新信任；取消勾选则删除配置。卸载后条目从已安装列表移除，插件数据目录始终保留。
 
@@ -80,6 +80,6 @@ NTQQ 账号的 `session.platform` / `bot.platform` 是 `ntqq`，`bot.sid` 是 `n
 
 ## 必须遵守的几条
 
-- **构建时把 `@luckylillia/plugin-sdk`、`cordis`、`schemastery`、`@satorijs/*` 标为 external。** Bot 在加载插件时会把这些包统一解析到自己那一份；如果打进了插件产物，插件里的 `Service` / `Context` 和 Bot 的不是同一个，加载会被拒绝。
+- **构建时把 `@luckylillia-dev/plugin-sdk`、`cordis`、`schemastery`、`@satorijs/*` 标为 external。** Bot 在加载插件时会把这些包统一解析到自己那一份；如果打进了插件产物，插件里的 `Service` / `Context` 和 Bot 的不是同一个，加载会被拒绝。
 - **清理逻辑交给 cordis 托管**：用 `ctx.on()`、`ctx.interval()`、`ctx.effect(() => dispose)` 注册的东西会在插件停用 / 重载时自动撤销。不要依赖 `apply` 的返回值做清理 —— `function apply() {}` 这种函数声明在 cordis 里会被当成构造函数调用，返回值会被丢弃。
 - **登录后才可用的能力用 `inject` 声明**，没就绪时插件会停在等待状态，WebUI 会显示在等哪个服务。

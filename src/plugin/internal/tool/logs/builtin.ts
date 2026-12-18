@@ -8,6 +8,6 @@ export const builtin: BuiltinPlugin = {
   manifest: {
     category: 'tool',
     icon: 'scroll-text',
-    description: { zh: '在 WebUI 里实时看日志', en: 'Live logs in the WebUI' },
+    description: { zh: '实时查看、筛选运行日志并管理日志文件设置', en: 'View and filter live logs and manage log file settings' },
   },
 }

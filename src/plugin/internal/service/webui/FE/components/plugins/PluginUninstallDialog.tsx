@@ -47,7 +47,7 @@ const PluginUninstallDialog: React.FC<PluginUninstallDialogProps> = ({ title, pa
       <div className="flex items-start gap-3 p-4 sm:p-5 hairline-b">
         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-100 dark:bg-red-950/50 text-red-500"><Trash2 size={20} /></div>
         <div className="min-w-0 flex-1">
-          <h3 id={titleId} className="text-base sm:text-lg font-semibold break-words [overflow-wrap:anywhere]">{action}「{title}」</h3>
+          <h3 id={titleId} className="text-base sm:text-lg font-semibold break-words [overflow-wrap:anywhere]">{action} {title}</h3>
           <p className="mt-1 text-xs text-theme-muted font-mono break-all">{packageName}</p>
         </div>
         <button type="button" title="关闭" aria-label={`取消${action}`} onClick={onClose} className="shrink-0 rounded-lg p-1.5 text-theme-muted hover:bg-theme-item hover:text-theme"><X size={19} /></button>

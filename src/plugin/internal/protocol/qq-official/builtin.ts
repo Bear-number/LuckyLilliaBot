@@ -13,8 +13,8 @@ export const builtin: BuiltinPlugin = {
     category: 'protocol',
     icon: 'bot',
     description: {
-      zh: '接入 QQ 开放平台的官方机器人（AppID 登录），插件同样能在它上面收发消息',
-      en: 'Runs a QQ open platform bot (AppID login) that plugins can chat through as well',
+      zh: '接入 QQ 开放平台官方机器人，支持扫码或 AppID 配置',
+      en: 'Connects a QQ Open Platform official bot via QR code or AppID credentials',
     },
   },
 }

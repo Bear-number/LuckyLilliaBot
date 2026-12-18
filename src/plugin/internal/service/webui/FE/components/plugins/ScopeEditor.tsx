@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
 import { useBots } from '../../stores/botsStore'
-import { EntryScope, IdFilter } from '../../types/plugins'
-import { PLATFORM_LABEL } from './meta'
+import { EntryScope, IdFilter, ScopeCombinator } from '../../types/plugins'
+import { PLATFORM_LABEL, scopeSummary } from './meta'
 
 interface ScopeEditorProps {
   value: EntryScope | undefined
@@ -12,9 +13,25 @@ type FilterMode = 'all' | IdFilter['mode']
 
 const MODES: { value: FilterMode; label: string }[] = [
   { value: 'all', label: '全部' },
-  { value: 'allow', label: '只在这些' },
-  { value: 'deny', label: '除了这些' },
+  { value: 'allow', label: '仅限指定' },
+  { value: 'deny', label: '排除指定' },
 ]
+
+const COMBINATORS: { value: ScopeCombinator; label: string; hint: string }[] = [
+  { value: 'or', label: '满足任一规则（OR）', hint: '任意一条规则命中即生效' },
+  { value: 'and', label: '满足全部规则（AND）', hint: '所有规则同时满足才生效' },
+]
+
+function flatFieldsOf(scope: EntryScope | undefined): EntryScope {
+  if (!scope) return {}
+  const flat: EntryScope = {}
+  if (scope.platforms?.length) flat.platforms = scope.platforms
+  if (scope.bots?.length) flat.bots = scope.bots
+  if (scope.guilds) flat.guilds = scope.guilds
+  if (scope.users) flat.users = scope.users
+  if (scope.direct === false) flat.direct = false
+  return flat
+}
 
 /** Drops what lets everything through, as the bot does; undefined when nothing is left. For saving the draft. */
 export function cleanScope(scope: EntryScope | undefined): EntryScope | undefined {
@@ -25,6 +42,20 @@ export function cleanScope(scope: EntryScope | undefined): EntryScope | undefine
   if (scope.guilds && (scope.guilds.mode === 'allow' || scope.guilds.ids.length)) result.guilds = scope.guilds
   if (scope.users && (scope.users.mode === 'allow' || scope.users.ids.length)) result.users = scope.users
   if (scope.direct === false) result.direct = false
+  const hasFlat = Object.keys(result).length > 0
+
+  if (scope.rules?.length) {
+    const cleanedRules = scope.rules
+      .map(rule => cleanScope(rule))
+      .filter((rule): rule is EntryScope => rule !== undefined)
+    if (cleanedRules.length === 1 && !hasFlat) {
+      return cleanedRules[0]
+    }
+    if (cleanedRules.length >= 1) {
+      result.match = scope.match === 'and' ? 'and' : 'or'
+      result.rules = cleanedRules
+    }
+  }
   return Object.keys(result).length ? result : undefined
 }
 
@@ -45,7 +76,7 @@ const FilterInput: React.FC<{ label: string; hint: string; value: IdFilter | und
     <div className="space-y-2">
       <div className="flex items-center gap-3 flex-wrap">
         <span className="text-sm text-theme w-12 flex-shrink-0">{label}</span>
-        <div className="flex flex-wrap gap-1">
+        <div className="flex flex-wrap gap-1.5">
           {MODES.map(option => (
             <button
               key={option.value}
@@ -74,56 +105,166 @@ const FilterInput: React.FC<{ label: string; hint: string; value: IdFilter | und
   )
 }
 
-/**
- * Where a plugin takes messages and events from, as a draft: an empty "all but these" stays while its ids are typed.
- * Save it through cleanScope().
- */
-const ScopeEditor: React.FC<ScopeEditorProps> = ({ value, onChange }) => {
+const RuleFields: React.FC<{ value: EntryScope; onChange(next: EntryScope): void }> = ({ value, onChange }) => {
   const bots = useBots(state => state.bots) ?? []
-  const scope = value ?? {}
-  const set = (patch: Partial<EntryScope>) => onChange({ ...scope, ...patch })
-  const platforms = [...new Set(['ntqq', 'qq', ...bots.map(bot => bot.platform), ...scope.platforms ?? []])]
-  const accounts = [...new Set([...bots.map(bot => bot.sid), ...scope.bots ?? []])]
+  const set = (patch: Partial<EntryScope>) => onChange({ ...value, ...patch })
+  const platforms = [...new Set(['ntqq', 'qq', ...bots.map(bot => bot.platform), ...value.platforms ?? []])]
+  const accounts = [...new Set([...bots.map(bot => bot.sid), ...value.bots ?? []])]
   const chip = (on: boolean) => `px-3 py-1 rounded-full text-xs whitespace-nowrap max-w-full truncate transition-colors ${on ? 'gradient-primary text-white' : 'bg-theme-item text-theme-secondary hover:text-theme'}`
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start gap-3 flex-wrap">
-        <span className="text-sm text-theme w-12 flex-shrink-0 pt-1">平台</span>
-        <div className="flex gap-1 flex-wrap flex-1 min-w-0">
+    <div className="space-y-3.5">
+      <div className="flex items-center gap-3 flex-wrap">
+        <span className="text-sm text-theme w-12 flex-shrink-0">平台</span>
+        <div className="flex gap-1.5 flex-wrap flex-1 min-w-0 items-center">
           {platforms.map(platform => (
-            <button key={platform} type="button" className={chip(!!scope.platforms?.includes(platform))}
-              onClick={() => set({ platforms: toggled(scope.platforms, platform, !scope.platforms?.includes(platform)) })}>
+            <button key={platform} type="button" className={chip(!!value.platforms?.includes(platform))}
+              onClick={() => set({ platforms: toggled(value.platforms, platform, !value.platforms?.includes(platform)) })}>
               {PLATFORM_LABEL[platform] ?? platform}
             </button>
           ))}
-          <span className="text-xs text-theme-hint self-center ml-1">都不选就是全部平台</span>
+          <span className="text-xs text-theme-hint ml-1">不选则默认全部平台</span>
         </div>
       </div>
       {accounts.length > 1 && (
-        <div className="flex items-start gap-3 flex-wrap">
-          <span className="text-sm text-theme w-12 flex-shrink-0 pt-1">账号</span>
-          <div className="flex gap-1 flex-wrap flex-1 min-w-0">
+        <div className="flex items-center gap-3 flex-wrap">
+          <span className="text-sm text-theme w-12 flex-shrink-0">账号</span>
+          <div className="flex gap-1.5 flex-wrap flex-1 min-w-0 items-center">
             {accounts.map(sid => {
               const bot = bots.find(other => other.sid === sid)
               return (
-                <button key={sid} type="button" className={chip(!!scope.bots?.includes(sid))}
-                  onClick={() => set({ bots: toggled(scope.bots, sid, !scope.bots?.includes(sid)) })}>
+                <button key={sid} type="button" className={chip(!!value.bots?.includes(sid))}
+                  onClick={() => set({ bots: toggled(value.bots, sid, !value.bots?.includes(sid)) })}>
                   {bot?.name ? `${bot.name}（${bot.selfId}）` : sid}
                 </button>
               )
             })}
-            <span className="text-xs text-theme-hint self-center ml-1">都不选就是所有账号</span>
+            <span className="text-xs text-theme-hint ml-1">不选则默认全部账号</span>
           </div>
         </div>
       )}
-      <FilterInput label="群" hint="群号（官方机器人是群的 openid），一行一个或用逗号分开；只对一个平台算时写成 平台:群号" value={scope.guilds} onChange={guilds => set({ guilds })} />
-      <FilterInput label="用户" hint="QQ 号（官方机器人是用户的 openid），一行一个或用逗号分开" value={scope.users} onChange={users => set({ users })} />
+      <FilterInput label="群" hint="群号（官方机器人填群 openid），每行一个或用逗号分隔；指定单平台可写为 平台:群号" value={value.guilds} onChange={guilds => set({ guilds })} />
+      <FilterInput label="用户" hint="QQ 号（官方机器人填用户 openid），每行一个或用逗号分隔" value={value.users} onChange={users => set({ users })} />
       <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 cursor-pointer">
         <span className="text-sm text-theme w-12 flex-shrink-0">私聊</span>
-        <input type="checkbox" className="switch-toggle" checked={scope.direct !== false} onChange={e => set({ direct: e.target.checked ? undefined : false })} />
-        <span className="text-xs text-theme-hint">关掉后私聊消息不交给它</span>
+        <input type="checkbox" className="switch-toggle" checked={value.direct !== false} onChange={e => set({ direct: e.target.checked ? undefined : false })} />
+        <span className="text-xs text-theme-hint">关闭后不向该插件分发私聊消息</span>
       </label>
+    </div>
+  )
+}
+
+/**
+ * Where a plugin takes messages and events from, as a draft: an empty "all but these" stays while its ids are typed.
+ * Supports legacy single flat scopes as well as multi-rule AND / OR combinations. Save it through cleanScope().
+ */
+const ScopeEditor: React.FC<ScopeEditorProps> = ({ value, onChange }) => {
+  const scope = value ?? {}
+  const isMulti = Array.isArray(scope.rules) && scope.rules.length > 0
+  const baseFlat = flatFieldsOf(scope)
+  const hasBaseFlat = Object.keys(baseFlat).length > 0
+  const match: ScopeCombinator = scope.match === 'and' ? 'and' : 'or'
+  const rules = isMulti ? scope.rules! : []
+
+  if (!isMulti) {
+    return (
+      <div className="space-y-4">
+        <RuleFields value={scope} onChange={next => onChange(next)} />
+        <div className="pt-1">
+          <button
+            type="button"
+            onClick={() => onChange({ match: 'or', rules: [flatFieldsOf(scope), {}] })}
+            className="btn-glass text-xs inline-flex items-center gap-1.5"
+          >
+            <Plus size={14} />
+            添加规则组（AND / OR 组合）
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const updateRule = (index: number, nextRule: EntryScope) => {
+    const nextRules = rules.map((item, i) => (i === index ? nextRule : item))
+    onChange({ ...baseFlat, match, rules: nextRules })
+  }
+
+  const removeRule = (index: number) => {
+    const nextRules = rules.filter((_, i) => i !== index)
+    if (nextRules.length <= 1 && !hasBaseFlat) {
+      onChange(nextRules[0] ?? undefined)
+      return
+    }
+    onChange({ ...baseFlat, match, rules: nextRules })
+  }
+
+  const addRule = () => {
+    onChange({ ...baseFlat, match, rules: [...rules, {}] })
+  }
+
+  const activeCombinator = COMBINATORS.find(item => item.value === match) ?? COMBINATORS[0]
+
+  return (
+    <div className="space-y-4">
+      {hasBaseFlat && (
+        <div className="p-3.5 rounded-xl bg-theme-item/50 border border-theme-divider space-y-3">
+          <div className="text-xs font-medium text-theme-secondary">基础公共条件（与下方规则组为 AND 关系）</div>
+          <RuleFields
+            value={baseFlat}
+            onChange={nextFlat => onChange({ ...flatFieldsOf(nextFlat), match, rules })}
+          />
+        </div>
+      )}
+
+      <div className="flex items-center justify-between gap-2 flex-wrap">
+        <div className="flex items-center gap-1.5 flex-wrap">
+          {COMBINATORS.map(option => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => onChange({ ...baseFlat, match: option.value, rules })}
+              className={`px-3 py-1 rounded-full text-xs whitespace-nowrap transition-colors ${match === option.value ? 'gradient-primary text-white' : 'bg-theme-item text-theme-secondary hover:text-theme'}`}
+            >
+              {option.label}
+            </button>
+          ))}
+          <span className="text-xs text-theme-hint ml-1">{activeCombinator.hint}</span>
+        </div>
+        <button
+          type="button"
+          onClick={addRule}
+          className="btn-glass text-xs inline-flex items-center gap-1 whitespace-nowrap"
+        >
+          <Plus size={14} />
+          添加规则
+        </button>
+      </div>
+
+      <div className="space-y-3">
+        {rules.map((rule, index) => {
+          const preview = scopeSummary(cleanScope(rule))
+          return (
+            <div key={index} className="p-3.5 rounded-xl bg-theme-item/40 border border-theme-divider space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-semibold text-theme">规则 {index + 1}</span>
+                  <span className="text-xs text-theme-hint truncate">{preview ?? '（未填写，保存时将忽略）'}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => removeRule(index)}
+                  className="inline-flex items-center gap-1 text-xs text-red-500 hover:underline flex-shrink-0"
+                  aria-label={`删除规则 ${index + 1}`}
+                >
+                  <Trash2 size={13} />
+                  删除
+                </button>
+              </div>
+              <RuleFields value={rule} onChange={nextRule => updateRule(index, nextRule)} />
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

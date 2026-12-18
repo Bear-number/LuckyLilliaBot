@@ -12,8 +12,8 @@ export const builtin: BuiltinPlugin = {
     icon: 'database',
     service: { implements: ['database', 'model'], labels: { database: '数据库' } },
     description: {
-      zh: '插件的数据库：实例目录下的一个 SQLite 文件，不用登录就有，所有账号共用',
-      en: 'The plugins\' database: one SQLite file in the instance directory, there without a login and shared by every account',
+      zh: '为插件提供本地 SQLite 数据库存储，当前实例下所有账号共用',
+      en: 'Provides local SQLite storage for plugins, shared across all accounts in the instance',
     },
   },
 }

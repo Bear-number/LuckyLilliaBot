@@ -178,10 +178,10 @@ const CommandTable: React.FC<{ config: PluginConfigState<CommandsConfig> }> = ({
   if (!commands) return <div className="text-sm text-theme-muted">正在读取指令…</div>
   return (
     <div className="space-y-2">
-      <div className="text-sm font-medium text-theme">现在有的指令（{commands.length}）</div>
-      <p className="text-xs text-theme-muted">在“谁能用”中设置每条指令的权限，保存后立即生效；原名和所有别名共用该权限。选择“默认”可恢复插件的默认权限。</p>
+      <div className="text-sm font-medium text-theme">已注册指令（{commands.length}）</div>
+      <p className="text-xs text-theme-muted">可单独调整每条指令的使用权限，保存后立即生效（原名与别名共用）；选“默认”可恢复插件默认权限。</p>
       {config.errors.permissions && <p className="text-sm text-red-500 break-words [overflow-wrap:anywhere]" role="alert">{config.errors.permissions}</p>}
-      <p className="text-xs text-theme-muted">每条指令可添加多个别名，填写别名本身，不含指令前缀。保存后立即生效，原指令名和插件提供的别名仍可使用。</p>
+      <p className="text-xs text-theme-muted">每条指令可添加多个别名（不含前缀），保存后立即生效，原指令名与插件自带别名仍可使用。</p>
       {config.errors.aliases && <p className="text-sm text-red-500 break-words [overflow-wrap:anywhere]" role="alert">{config.errors.aliases}</p>}
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full min-w-[44rem] text-sm">
@@ -191,7 +191,7 @@ const CommandTable: React.FC<{ config: PluginConfigState<CommandsConfig> }> = ({
               <th className="py-1.5 pr-3 font-normal">说明</th>
               <th className="py-1.5 pr-3 font-normal">插件</th>
               <th className="py-1.5 pr-3 font-normal">自定义别名</th>
-              <th className="py-1.5 font-normal">谁能用</th>
+              <th className="py-1.5 font-normal">使用权限</th>
             </tr>
           </thead>
           <tbody>
@@ -200,11 +200,11 @@ const CommandTable: React.FC<{ config: PluginConfigState<CommandsConfig> }> = ({
                 <td className="py-1.5 pr-3">
                   <div className="font-mono text-theme">{command.syntax}</div>
                   {command.aliases.length > 0 && <div className="text-xs text-theme-muted">已生效别名：{command.aliases.join('、')}</div>}
-                  {command.hidden && <div className="text-xs text-theme-hint">不在指令菜单里</div>}
+                  {command.hidden && <div className="text-xs text-theme-hint">不在菜单中显示</div>}
                   {command.conflicts.map(conflict => (
                     <div key={`${conflict.name}\n${conflict.with ?? ''}`} className="flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400">
                       <AlertTriangle size={12} className="flex-shrink-0" />
-                      「{conflict.name}」和「{titleOf(conflict.with)}」的重名，两个插件都收到的消息由先注册的处理
+                      与 {titleOf(conflict.with)} 的 {conflict.name} 重名，同时命中时由先注册的插件处理
                     </div>
                   ))}
                 </td>
@@ -235,16 +235,16 @@ const CommandTable: React.FC<{ config: PluginConfigState<CommandsConfig> }> = ({
             {command.aliases.length > 0 && (
               <div className="text-xs text-theme-muted break-words">已生效别名：{command.aliases.join('、')}</div>
             )}
-            {command.hidden && <div className="text-xs text-theme-hint">不在指令菜单里</div>}
+            {command.hidden && <div className="text-xs text-theme-hint">不在菜单中显示</div>}
             {command.conflicts.map(conflict => (
               <div key={`${conflict.name}\n${conflict.with ?? ''}`} className="flex items-start gap-1.5 text-xs text-amber-600 dark:text-amber-400">
                 <AlertTriangle size={13} className="flex-shrink-0 mt-0.5" />
-                <span className="min-w-0 flex-1 break-words">「{conflict.name}」和「{titleOf(conflict.with)}」的重名，两个插件都收到的消息由先注册的处理</span>
+                <span className="min-w-0 flex-1 break-words">与 {titleOf(conflict.with)} 的 {conflict.name} 重名，同时命中时由先注册的插件处理</span>
               </div>
             ))}
             <div className="grid grid-cols-1 gap-2.5 pt-2 border-t border-black/5 dark:border-white/10">
               <div className="space-y-1">
-                <div className="text-xs text-theme-muted">谁能用</div>
+                <div className="text-xs text-theme-muted">使用权限</div>
                 <AuthorityEditor command={command} config={config} />
               </div>
               <div className="space-y-1">

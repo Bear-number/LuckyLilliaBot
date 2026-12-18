@@ -38,7 +38,7 @@ const AboutPage: React.FC = () => (
         />
       </div>
       <h1 className="text-2xl sm:text-3xl font-bold text-theme mb-2">Lucky Lillia Bot</h1>
-      <p className="text-theme-secondary mb-6">一种聊天机器人框架</p>
+      <p className="text-theme-secondary mb-6">模块化多协议聊天机器人框架</p>
       <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
         <a
           href="https://github.com/LuckyLilliaDev/LuckyLilliaBot"

@@ -276,8 +276,8 @@ async function main() {
   for (const name of autostart) instance(name).start()
   if (autostart.length === 0) {
     log.info(registry.list().length === 0
-      ? '当前还没有实例，请在 WebUI 的「实例管理」中新建实例'
-      : '没有设为自启的实例，可在 WebUI 的「实例管理」中手动启动')
+      ? '当前尚无实例，请在 WebUI 实例管理页新建实例'
+      : '未配置自启实例，可在 WebUI 实例管理页手动启动')
   }
 
   process.on('SIGINT', () => void shutdown())

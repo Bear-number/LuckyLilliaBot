@@ -124,7 +124,7 @@ async function performInstall(
       }
     }
     if (outcome.scripts.length) {
-      ctx.toast(`这些包带安装脚本，没有运行：${outcome.scripts.join('、')}。需要编译的原生模块会加载失败`, 'warning')
+      ctx.toast(`以下依赖包含未执行的安装脚本：${outcome.scripts.join('、')}，需编译的原生模块可能无法加载`, 'warning')
     }
     return outcome
   } catch (e) {

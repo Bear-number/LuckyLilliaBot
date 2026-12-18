@@ -16,11 +16,18 @@ function titleOf(plugin: PluginEntryStatus): string {
 function scopeSummary(scope: PluginEntryStatus['scope']): string | undefined {
   if (!scope) return
   const parts: string[] = []
-  if (scope.platforms?.length) parts.push(`只在${scope.platforms.map(platform => platformNames[platform] ?? platform).join('、')}`)
-  if (scope.bots?.length) parts.push(`只用 ${scope.bots.length} 个账号`)
-  if (scope.guilds) parts.push(`${scope.guilds.mode === 'allow' ? '只在' : '不在'} ${scope.guilds.ids.length} 个群`)
-  if (scope.users) parts.push(`${scope.users.mode === 'allow' ? '只理' : '不理'} ${scope.users.ids.length} 个人`)
-  if (scope.direct === false) parts.push('不在私聊')
+  if (scope.platforms?.length) parts.push(`仅限 ${scope.platforms.map(platform => platformNames[platform] ?? platform).join('、')}`)
+  if (scope.bots?.length) parts.push(`仅限 ${scope.bots.length} 个账号`)
+  if (scope.guilds) parts.push(`${scope.guilds.mode === 'allow' ? '仅限' : '排除'} ${scope.guilds.ids.length} 个群`)
+  if (scope.users) parts.push(`${scope.users.mode === 'allow' ? '仅限' : '排除'} ${scope.users.ids.length} 个用户`)
+  if (scope.direct === false) parts.push('不含私聊')
+  if (scope.rules?.length) {
+    const ruleSummaries = scope.rules.map(rule => scopeSummary(rule)).filter((text): text is string => !!text)
+    if (ruleSummaries.length) {
+      const joiner = scope.match === 'and' ? ' 且 ' : ' 或 '
+      parts.push(ruleSummaries.length > 1 ? ruleSummaries.map(text => `(${text})`).join(joiner) : ruleSummaries[0])
+    }
+  }
   return parts.length ? parts.join('，') : undefined
 }
 
@@ -78,15 +85,15 @@ const MessageOrder: React.FC = () => {
       <div className="card p-4 sm:p-5 space-y-2">
         <div className="flex items-center gap-2 text-theme font-medium"><MessagesSquare size={18} />消息处理顺序</div>
         <p className="text-sm text-theme-secondary">
-          别人发来的消息从上往下经过这些插件，前面的插件处理完不往下传，后面的就收不到。所有插件的指令都在「指令」这一行统一匹配，想让某个插件先于指令看到消息，就把它挪到「指令」上面。改了立刻生效，不用重启插件。
+          消息自上而下依次经过各插件，一旦被拦截便不再往下传。所有指令由列表中的指令项统一匹配，需优先处理的插件可移至其上方。保存后立即生效，无需重启。
         </p>
-        <p className="text-xs text-theme-muted">只列出启用中、会处理消息的插件。没排过序时按插件启动的先后。停用本工具会隐藏这个页面，已保存的顺序继续生效。</p>
+        <p className="text-xs text-theme-muted">仅显示已启用且监听消息的插件，默认按启动顺序排列；停用本工具仅隐藏页面，不影响已保存的顺序。</p>
       </div>
 
       {!loaded ? (
         <div className="flex justify-center py-10"><Loader2 size={24} className="animate-spin text-pink-500" aria-label="正在加载插件" /></div>
       ) : order.length === 0 ? (
-        <div className="card p-8 text-center text-sm text-theme-secondary">现在没有处理消息的插件</div>
+        <div className="card p-8 text-center text-sm text-theme-secondary">暂无监听消息的插件</div>
       ) : (
         <div className="card divide-y divide-black/5 dark:divide-white/10">
           {order.map((id, index) => {
@@ -128,11 +135,11 @@ const MessageOrder: React.FC = () => {
 
       <div className="flex flex-wrap justify-end gap-2 sm:gap-3">
         {ranked && (
-          <button type="button" disabled={saving} onClick={() => save([], '已恢复为按启动先后')} className="btn-glass inline-flex items-center gap-2 whitespace-nowrap shrink-0">
+          <button type="button" disabled={saving} onClick={() => save([], '已恢复默认启动顺序')} className="btn-glass inline-flex items-center gap-2 whitespace-nowrap shrink-0">
             <RotateCcw size={18} />恢复默认
           </button>
         )}
-        <button type="button" disabled={!loaded || !dirty || saving} onClick={() => save(order, '顺序已保存，立刻生效')} className="btn-primary inline-flex items-center gap-2 whitespace-nowrap shrink-0">
+        <button type="button" disabled={!loaded || !dirty || saving} onClick={() => save(order, '顺序已保存')} className="btn-primary inline-flex items-center gap-2 whitespace-nowrap shrink-0">
           {saving ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />}
           保存顺序
         </button>

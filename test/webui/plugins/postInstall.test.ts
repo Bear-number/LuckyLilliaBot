@@ -22,19 +22,19 @@ describe('post-install enable and trust decisions', () => {
     const active = plugin({ disabled: false, trusted: true, state: 'active' })
     expect(requiresTrustPrompt(active)).toBe(false)
     expect(catalogInstallToast([active], { name: active.name, title: '示例插件' }, false)).toEqual({
-      message: '已安装并启用「示例插件」',
+      message: '已安装并启用 示例插件',
       type: 'success',
       jumpName: active.name,
     })
     expect(catalogInstallToast([active], { name: active.name, title: '示例插件' }, true)).toEqual({
-      message: '已重新安装并启用「示例插件」',
+      message: '已重新安装并启用 示例插件',
       type: 'success',
       jumpName: active.name,
     })
 
     const pending = plugin({ disabled: false, trusted: true, state: 'pending', missingDeps: ['app'] })
     expect(catalogInstallToast([pending], { name: pending.name }, false)).toEqual({
-      message: `已安装并启用「${pending.name}」`,
+      message: `已安装并启用 ${pending.name}`,
       type: 'success',
       jumpName: pending.name,
     })
@@ -43,19 +43,19 @@ describe('post-install enable and trust decisions', () => {
   it('reports startup failures from auto-enabled online installs and falls back when still disabled', () => {
     const failed = plugin({ disabled: false, trusted: true, state: 'failed', error: 'init boom' })
     expect(catalogInstallToast([failed], { name: failed.name, title: '故障插件' }, false)).toEqual({
-      message: '已安装「故障插件」，但启用后运行出错：init boom',
+      message: '已安装 故障插件，但启用后运行出错：init boom',
       type: 'error',
       jumpName: failed.name,
     })
     expect(catalogInstallToast([failed], { name: failed.name, title: '故障插件' }, true)).toEqual({
-      message: '已重新安装「故障插件」，但启用后运行出错：init boom',
+      message: '已重新安装 故障插件，但启用后运行出错：init boom',
       type: 'error',
       jumpName: failed.name,
     })
 
     const disabled = plugin({ disabled: true, trusted: false })
     expect(catalogInstallToast([disabled], { name: disabled.name, title: '示例插件' }, false)).toEqual({
-      message: '已安装「示例插件」',
+      message: '已安装 示例插件',
       type: 'success',
       jumpName: disabled.name,
     })
@@ -70,7 +70,7 @@ describe('post-install enable and trust decisions', () => {
       state: 'active',
     })
     expect(catalogInstallToast([renamed], { name: '@luckylillia/plugin-demo', title: '示例' }, false)).toEqual({
-      message: '已安装并启用「示例」',
+      message: '已安装并启用 示例',
       type: 'success',
       jumpName: '@luckylillia-dev/plugin-demo',
     })
@@ -105,7 +105,7 @@ describe('post-install enable and trust decisions', () => {
       name: '@luckylillia/plugin-demo', title: '示例', version: '2.0.0', updated: true, entries: ['renamed-1'],
     })).toEqual({
       kind: 'toast',
-      toast: { message: '已更新「示例」至 v2.0.0', type: 'success', jumpName: '@luckylillia-dev/plugin-demo' },
+      toast: { message: '已更新 示例 至 v2.0.0', type: 'success', jumpName: '@luckylillia-dev/plugin-demo' },
     })
 
     const running = plugin({ id: 'running-1', name: 'local-plugin', disabled: false, trusted: true, state: 'active' })
@@ -113,7 +113,7 @@ describe('post-install enable and trust decisions', () => {
       name: 'local-plugin', title: '本地插件', version: '1.0.0', updated: false, entries: ['running-1'],
     })).toEqual({
       kind: 'toast',
-      toast: { message: '已安装「本地插件」', type: 'success', jumpName: 'local-plugin' },
+      toast: { message: '已安装 本地插件', type: 'success', jumpName: 'local-plugin' },
     })
   })
 

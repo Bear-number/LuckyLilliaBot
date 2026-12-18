@@ -82,8 +82,8 @@ const LogFileSwitch: React.FC = () => {
   )
 
   const lockedHint = settings?.lockedBy && (settings.lockedBy.startsWith('-')
-    ? `由启动参数 ${settings.lockedBy} 指定，这里改不了`
-    : `由环境变量 ${settings.lockedBy} 指定，这里改不了`)
+    ? `已由启动参数 ${settings.lockedBy} 锁定，无法在此修改`
+    : `已由环境变量 ${settings.lockedBy} 锁定，无法在此修改`)
 
   return (
     <details className="group mt-4 pt-4 border-t border-theme-divider" open={expanded}
@@ -119,7 +119,7 @@ const LogFileSwitch: React.FC = () => {
             <FileText size={16} className="text-theme-muted flex-shrink-0" />
             <div className="flex-1 min-w-0">
               <span className="text-sm text-theme">写入日志文件</span>
-              <p className="mt-1 text-xs text-theme-muted">文件在 data/logs/，超过 14 天的自动删除</p>
+              <p className="mt-1 text-xs text-theme-muted">保存在 data/logs/，超过 14 天自动清理</p>
             </div>
             <input
               type="checkbox"

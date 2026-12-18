@@ -82,12 +82,16 @@ export interface IdFilter {
   ids: string[]
 }
 
+export type ScopeCombinator = 'and' | 'or'
+
 export interface EntryScope {
   platforms?: string[]
   bots?: string[]
   guilds?: IdFilter
   users?: IdFilter
   direct?: boolean
+  match?: ScopeCombinator
+  rules?: EntryScope[]
 }
 
 /** What the user decided about plugins' parts of the WebUI (plugins.json `ui`). */

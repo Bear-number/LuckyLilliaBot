@@ -8,7 +8,7 @@
 
 ```sh
 npm install     # 在 Bot 仓库里（比如 data/plugins/ 下）不用装，依赖用 Bot 仓库的
-npm test        # test/ 下的测试，用 @luckylillia/plugin-sdk/testing 跑，不用登录 QQ
+npm test        # test/ 下的测试，用 @luckylillia-dev/plugin-sdk/testing 跑，不用登录 QQ
 npm run dev     # 边改边构建到 lib/
 ```
 
@@ -21,4 +21,4 @@ npm run build
 npm publish
 ```
 
-发布后到 [LuckyLillia.Market](https://github.com/LLOneBot/LuckyLillia.Market) 提交「注册插件」Issue。包名和版本收录进 `@luckylillia/market` 目录后，WebUI 的插件市场才能找到并安装这个版本；`keywords` 不决定是否收录。
+发布后到 [LuckyLillia.Market](https://github.com/LuckyLilliaDev/LuckyLillia.Market) 提交「注册插件」Issue。包名和版本收录进 `@luckylillia-dev/market` 目录后，WebUI 的插件市场才能找到并安装这个版本；`keywords` 不决定是否收录。

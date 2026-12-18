@@ -8,9 +8,15 @@ export interface IdFilter {
   ids: string[]
 }
 
+/** How multiple sub-rules in `EntryScope.rules` are combined. */
+export type ScopeCombinator = 'and' | 'or'
+
 /**
  * Where a plugin entry takes events from. What it leaves out reaches none of its listeners or commands, and its
  * `bot/before-send` does not see messages to it. Fields left out let everything through.
+ *
+ * Legacy flat scopes (no `rules`) keep working unchanged. When `rules` is present, its items are combined via
+ * `match` ('or' by default, or 'and'), and any top-level flat fields continue to apply as an AND base condition.
  */
 export interface EntryScope {
   /** Only these platforms: `ntqq` (the QQ account), `qq` (including official guilds) */
@@ -22,7 +28,13 @@ export interface EntryScope {
   users?: IdFilter
   /** Private chats; off when false */
   direct?: boolean
+  /** Combinator for `rules`: `'or'` matches if any rule matches, `'and'` requires all rules to match */
+  match?: ScopeCombinator
+  /** Optional sub-scopes combined by `match` */
+  rules?: EntryScope[]
 }
+
+const MAX_SCOPE_DEPTH = 4
 
 const strings = (value: unknown, normalize: (value: string) => string): string[] =>
   Array.isArray(value) ? [...new Set(value.filter((item): item is string => typeof item === 'string').map(item => normalize(item.trim())).filter(Boolean))] : []
@@ -36,8 +48,8 @@ function normalizeFilter(value: unknown): IdFilter | undefined {
 }
 
 /** Drops what is malformed or lets everything through anyway; undefined when nothing is left. */
-export function normalizeScope(value: unknown): EntryScope | undefined {
-  if (!value || typeof value !== 'object') return
+export function normalizeScope(value: unknown, depth = 0): EntryScope | undefined {
+  if (!value || typeof value !== 'object' || depth > MAX_SCOPE_DEPTH) return
   const input = value as Record<string, unknown>
   const scope: EntryScope = {}
   const platforms = strings(input.platforms, normalizePlatform)
@@ -49,6 +61,21 @@ export function normalizeScope(value: unknown): EntryScope | undefined {
   const users = normalizeFilter(input.users)
   if (users) scope.users = users
   if (input.direct === false) scope.direct = false
+
+  const hasFlat = Object.keys(scope).length > 0
+  if (Array.isArray(input.rules) && depth < MAX_SCOPE_DEPTH) {
+    const normalizedRules = input.rules
+      .map(rule => normalizeScope(rule, depth + 1))
+      .filter((rule): rule is EntryScope => rule !== undefined)
+    if (normalizedRules.length === 1 && !hasFlat) {
+      return normalizedRules[0]
+    }
+    if (normalizedRules.length >= 1) {
+      scope.match = input.match === 'and' ? 'and' : 'or'
+      scope.rules = normalizedRules
+    }
+  }
+
   return Object.keys(scope).length ? scope : undefined
 }
 
@@ -75,5 +102,10 @@ export function acceptsScope(scope: EntryScope | undefined, place: Place): boole
     if (!passes(scope.guilds, listed(scope.guilds, platform, place.guildId, place.channelId))) return false
   }
   if (scope.users && place.userId && !passes(scope.users, listed(scope.users, platform, place.userId))) return false
+  if (scope.rules?.length) {
+    return scope.match === 'and'
+      ? scope.rules.every(rule => acceptsScope(rule, place))
+      : scope.rules.some(rule => acceptsScope(rule, place))
+  }
   return true
 }

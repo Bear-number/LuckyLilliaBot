@@ -184,7 +184,7 @@ const PluginsPage: React.FC = () => {
   const removeMissing = (plugin: PluginStatus, keepConfig: boolean) => withBusy(plugin.id, async () => {
     await removeMissingPlugin(plugin.id, keepConfig)
     await refresh()
-    showToast(`已移除「${pluginTitle(plugin)}」`, 'success')
+    showToast(`已移除 ${pluginTitle(plugin)}`, 'success')
   })
   const uninstall = (plugin: PluginStatus, keepConfig: boolean) => withBusy(plugin.id, async () => {
     const result = await uninstallPlugin(plugin.id, keepConfig)
@@ -192,7 +192,7 @@ const PluginsPage: React.FC = () => {
     for (const source of catalog.sources) source.state.refresh()
     const failed = result.instances.filter(instance => instance.status === 'failed')
     if (failed.length) showToast(`插件已移除，但部分实例未完成同步：${failed.map(instance => `${instance.instance}: ${instance.reason ?? '未知错误'}`).join('；')}`, 'warning')
-    else showToast(`已卸载「${pluginTitle(plugin)}」`, 'success')
+    else showToast(`已卸载 ${pluginTitle(plugin)}`, 'success')
   })
   const scan = async () => {
     if (packageBusy || scanning) return
@@ -216,8 +216,8 @@ const PluginsPage: React.FC = () => {
         const label = pluginTitle(plugin)
         void trustFirst(plugin, async (trust) => {
           const status = await usePluginList.getState().setEnabled(plugin.id, true, trust)
-          if (status.state === 'failed') showToast(`启用「${label}」后运行出错：${status.error ?? '未知错误'}`, 'error')
-          else showToast(`已启用「${label}」`, 'success')
+          if (status.state === 'failed') showToast(`启用 ${label} 后运行出错：${status.error ?? '未知错误'}`, 'error')
+          else showToast(`已启用 ${label}`, 'success')
         })
       }
     } catch (e) { showToast(`扫描失败：${errorText(e)}`, 'error') }
@@ -266,13 +266,13 @@ const PluginsPage: React.FC = () => {
         async (trust) => {
           const status = await usePluginList.getState().setEnabled(plan.plugin.id, true, trust)
           if (status.state === 'failed') {
-            showToast(`已安装「${plan.label}」，但启用后运行出错：${status.error ?? '未知错误'}`, 'error', 8000, action)
+            showToast(`已安装 ${plan.label}，但启用后运行出错：${status.error ?? '未知错误'}`, 'error', 8000, action)
           } else {
-            showToast(`已安装并启用「${plan.label}」`, 'success', 8000, action)
+            showToast(`已安装并启用 ${plan.label}`, 'success', 8000, action)
           }
         },
         () => {
-          showToast(`已安装「${plan.label}」（暂未启用）`, 'success', 8000, action)
+          showToast(`已安装 ${plan.label}（暂未启用）`, 'success', 8000, action)
         },
       )
     }).catch(e => showToast(errorText(e), 'error'))
@@ -398,7 +398,7 @@ const PluginsPage: React.FC = () => {
             const errors = [state.installedError && `加载插件包失败：${state.installedError}`, state.updatesError && `检查更新失败：${state.updatesError}`, view.installation !== 'installed' && state.error && `加载市场目录失败：${state.error}`].filter(Boolean)
             return errors.length ? <div key={key} role="alert" className="card p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-2.5 sm:gap-3 text-sm"><div className="flex-1 min-w-0 space-y-1 text-red-500 break-words [overflow-wrap:anywhere]">{errors.map((error, index) => <p key={index}>{error}</p>)}</div><button type="button" disabled={checking || packageBusy} onClick={() => { state.refresh(); if (view.installation !== 'installed') state.retry() }} className="btn-glass self-end sm:self-auto whitespace-nowrap shrink-0">重试</button></div> : null
           })}
-          {view.installation !== 'installed' && !catalog.available && <div className="card p-5 text-sm text-theme-secondary">启用「插件市场」后可浏览未安装的插件。已安装插件仍可正常管理。</div>}
+          {view.installation !== 'installed' && !catalog.available && <div className="card p-5 text-sm text-theme-secondary">启用插件市场后可浏览未安装的插件。已安装插件仍可正常管理。</div>}
           {catalogLoading && <div className="flex items-center justify-center gap-2 py-4 text-sm text-theme-muted"><Loader2 size={18} className="animate-spin" />正在加载市场目录…</div>}
           {plugins === null && !listError ? <div className="flex justify-center py-12"><Loader2 size={32} className="animate-spin text-pink-500" /></div> : (
             <>
@@ -426,7 +426,7 @@ const PluginsPage: React.FC = () => {
       ) : addedView && (
         <>
           <div className="flex items-center gap-3"><button type="button" onClick={() => update({ mode: 'list' })} className="btn-glass inline-flex items-center gap-1.5 text-sm whitespace-nowrap shrink-0"><ArrowLeft size={16} />返回插件</button><h3 className="font-medium text-theme min-w-0 truncate">{titleOf(addedView)}</h3></div>
-          <PluginBoundary key={contributionKey(addedView)} owner={addedView.owner} failure={{ key: contributionKey(addedView), where: `插件页的「${titleOf(addedView)}」` }}><addedView.component configAction={configAction} showDetails={setDetailsOf} /></PluginBoundary>
+          <PluginBoundary key={contributionKey(addedView)} owner={addedView.owner} failure={{ key: contributionKey(addedView), where: `插件页的 ${titleOf(addedView)} ` }}><addedView.component configAction={configAction} showDetails={setDetailsOf} /></PluginBoundary>
         </>
       )}
       {installingLocal && <LocalInstallDialog scanning={scanning} busy={packageBusy} onScan={scan} onClose={() => setInstallingLocal(false)} onInstalled={handleLocalInstalled} />}

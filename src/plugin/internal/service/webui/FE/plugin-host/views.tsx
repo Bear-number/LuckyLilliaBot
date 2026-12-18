@@ -30,7 +30,7 @@ export function useFieldRenderer(role: string | undefined) {
 
 /** How the plugin page names a contribution in a sentence: the slot, then the contribution. */
 export function describeContribution(declaration: SlotDeclaration | undefined, contribution: SlotContribution): string {
-  return `${declaration?.title ?? contribution.slot}「${contributionLabel(contribution)}」`
+  return `${declaration?.title ?? contribution.slot}（${contributionLabel(contribution)}）`
 }
 
 interface SlotOutletProps {
@@ -144,23 +144,23 @@ interface Blocker {
  * what the bot brings up by itself a moment later (waitingFor), which would only flash past.
  */
 function blockerOf(plugin: PluginStatus, plugins: PluginStatus[], settingsPages: Map<string, string>, settings: boolean): Blocker | undefined {
-  const title = `「${pluginTitle(plugin)}」`
+  const title = pluginTitle(plugin)
   const toPlugins = { label: '前往插件页', tab: 'plugins' }
   if (plugin.disabled) {
-    return { headline: `${title}已在插件页停用`, detail: settings ? '这里的设置要等它启用后才会生效' : '启用后才能用这个页面', action: toPlugins }
+    return { headline: `${title} 已在插件页停用`, detail: settings ? '启用该插件后设置才会生效' : '启用后才能使用此页面', action: toPlugins }
   }
-  if (plugin.state === 'failed') return { headline: `${title}运行出错`, detail: plugin.error ?? '未知错误', action: toPlugins }
+  if (plugin.state === 'failed') return { headline: `${title} 运行出错`, detail: plugin.error ?? '未知错误', action: toPlugins }
   if (plugin.state === 'missing' || plugin.state === 'incompatible') {
-    return { headline: `${title}没能加载`, detail: plugin.error ?? STATE_LABEL[plugin.state].label, action: toPlugins }
+    return { headline: `${title} 未能加载`, detail: plugin.error ?? STATE_LABEL[plugin.state].label, action: toPlugins }
   }
   const waiting = waitingFor(plugin, plugins)
   if (!waiting) return
-  const provider = `「${pluginTitle(waiting.provider)}」`
-  if (waiting.provider.disabled) return { headline: `${title}还没运行起来`, detail: `需要先启用${provider}`, action: toPlugins }
+  const provider = pluginTitle(waiting.provider)
+  if (waiting.provider.disabled) return { headline: `${title} 尚未启动`, detail: `需要先启用 ${provider}`, action: toPlugins }
   return {
-    headline: `${title}还没运行起来`,
-    detail: `要等${waiting.label ? spaced(waiting.label) : `${provider}就绪`}后才会运行`,
-    action: { label: '去看看', tab: settingsPages.get(waiting.provider.name) ?? 'plugins' },
+    headline: `${title} 尚未启动`,
+    detail: `等待${waiting.label ? spaced(waiting.label) : ` ${provider} `}就绪后自动启动`,
+    action: { label: '前往查看', tab: settingsPages.get(waiting.provider.name) ?? 'plugins' },
   }
 }
 
@@ -186,7 +186,7 @@ const PluginNotRunning: React.FC<{ plugin: PluginStatus; plugins: PluginStatus[]
     return (
       <div className="card p-6 sm:p-10 text-center">
         <Loader2 size={36} className="mx-auto animate-spin text-pink-500 mb-4" />
-        <p className="text-theme font-medium break-words">「{pluginTitle(plugin)}」正在启动</p>
+        <p className="text-theme font-medium break-words">{pluginTitle(plugin)} 正在启动</p>
         {reason && <p className="text-sm text-theme-secondary mt-2 break-words [overflow-wrap:anywhere]">{reason}</p>}
       </div>
     )
@@ -213,9 +213,9 @@ export const PluginPage: React.FC<{ page: PageContribution; fullscreen?: boolean
   const blocker = plugin && !running ? blockerOf(plugin, plugins, settingsPages, page.settings) : undefined
   if (!page.settings && !running) return <PluginNotRunning plugin={plugin!} plugins={plugins} blocker={blocker} />
   const notice = blocker ? `${blocker.headline}：${blocker.detail}`
-    : page.settings && plugin?.notice ? `「${pluginTitle(plugin)}」${plugin.notice}` : undefined
+    : page.settings && plugin?.notice ? `${pluginTitle(plugin)}：${plugin.notice}` : undefined
   const content = (
-    <PluginBoundary key={page.key} owner={owner} failure={{ key: pageContributionKey(page), where: `页面「${page.title}」` }}>
+    <PluginBoundary key={page.key} owner={owner} failure={{ key: pageContributionKey(page), where: `页面 ${page.title} ` }}>
       <Component />
     </PluginBoundary>
   )
@@ -241,7 +241,7 @@ export const PluginPageHeader: React.FC<{ page: PageContribution }> = ({ page })
   // Goes with the page: not drawn while the page is replaced by why its plugin does not run
   if (!Header || (!page.settings && !running)) return null
   return (
-    <PluginBoundary key={page.key} owner={page.owner} failure={{ key: `${pageContributionKey(page)}|header`, where: `页面「${page.title}」的标题` }} inline>
+    <PluginBoundary key={page.key} owner={page.owner} failure={{ key: `${pageContributionKey(page)}|header`, where: `页面 ${page.title} 的标题` }} inline>
       <Header />
     </PluginBoundary>
   )
@@ -258,11 +258,11 @@ export const PluginPageUnavailable: React.FC<{ tab: string }> = ({ tab }) => {
   }
   // `<package>:<page id>`
   const owner = tab.includes(':') ? plugins.find(entry => tab.startsWith(`${entry.name}:`)) : undefined
-  let title = '没有这个页面'
-  let detail = '提供它的插件可能没有安装或没有启用'
+  let title = '页面不存在'
+  let detail = '提供该页面的插件可能尚未安装或未启用'
   if (owner?.disabled) {
-    title = `「${pluginTitle(owner)}」已在插件页停用`
-    detail = '启用后才能用这个页面'
+    title = `${pluginTitle(owner)} 已在插件页停用`
+    detail = '启用后才能使用此页面'
   }
   return (
     <div className="card p-6 sm:p-10 text-center">

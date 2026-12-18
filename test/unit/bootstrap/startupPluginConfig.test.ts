@@ -202,7 +202,7 @@ describe('applying --plugin-config during startup', () => {
 
     const configs = startupPluginConfigs(['--plugin-config', 'satori:prt=5500'])
     await expect(startRequestedPlugins(ctx, [], undefined, configs))
-      .rejects.toThrow(/没有配置项「prt」.*port（监听端口）/)
+      .rejects.toThrow(/没有配置项 prt.*port（监听端口）/)
     const status = ctx.plugins.list().find(item => item.name === 'builtin:satori')
     expect(status?.disabled).toBe(true)
   })

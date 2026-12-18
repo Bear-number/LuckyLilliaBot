@@ -141,7 +141,7 @@ const StatusNotices: React.FC<StatusNoticesProps> = ({ activeTab, onOpen }) => {
 
       {showNoProtocol && (
         <div className="card px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-sm">
-          <span className="text-theme-secondary flex-1 min-w-0">没有启用任何协议端，机器人还收发不了消息</span>
+          <span className="text-theme-secondary flex-1 min-w-0">尚未启用任何协议端，当前无法收发消息</span>
           <button onClick={() => onOpen('plugins')} className="btn-glass px-4 py-1.5 text-sm self-end sm:self-auto whitespace-nowrap flex-shrink-0">前往插件页</button>
         </div>
       )}

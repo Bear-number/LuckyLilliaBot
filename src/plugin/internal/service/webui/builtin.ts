@@ -11,8 +11,8 @@ export const builtin: BuiltinPlugin = {
     icon: 'globe',
     service: { implements: ['webuiServer'] },
     description: {
-      zh: '这个网页界面本身：插件管理、侧边栏和插槽，别的插件的页面和接口都挂在它上面',
-      en: 'This web interface itself: plugin management, the sidebar and the slots other plugins hang their pages and API on',
+      zh: '提供 WebUI 管理界面、插件管理与扩展插槽，承载各插件的页面与接口',
+      en: 'Provides the WebUI management interface, plugin management and extension slots for plugin pages and APIs',
     },
   },
   core: true,

@@ -85,9 +85,9 @@ describe('schema-aware config patching', () => {
 
   it('gives friendly errors for unknown fields, bad types, enum choices and out-of-range array indices', () => {
     expect(() => applyConfigPatches(base, node, [{ kind: 'set', path: ['appid'], raw: '123' }]))
-      .toThrow(/没有配置项「appid」.*appId（机器人 AppID）/)
+      .toThrow(/没有配置项 appid.*appId（机器人 AppID）/)
     expect(() => applyConfigPatches(base, node, [{ kind: 'merge', value: { unknownKey: 1 } }]))
-      .toThrow(/没有配置项「unknownKey」.*可用字段/)
+      .toThrow(/没有配置项 unknownKey.*可用字段/)
     expect(() => applyConfigPatches(base, node, [{ kind: 'set', path: ['sandbox'], raw: 'maybe' }]))
       .toThrow(/需要布尔值/)
     expect(() => applyConfigPatches(base, node, [{ kind: 'set', path: ['port'], raw: 'abc' }]))
@@ -144,9 +144,9 @@ describe('schema-aware config patching', () => {
     })
 
     expect(() => applyConfigPatches({}, deepNode, [{ kind: 'merge', value: { smtp: { auth: { usr: 'x' } } } }]))
-      .toThrow(/没有配置项「smtp\.auth\.usr」.*user（用户名）/)
+      .toThrow(/没有配置项 smtp\.auth\.usr.*user（用户名）/)
     expect(() => applyConfigPatches(initial, deepNode, [{ kind: 'set', path: ['smtp'], raw: '{bad:1}' }]))
-      .toThrow(/没有配置项「smtp\.bad」/)
+      .toThrow(/没有配置项 smtp\.bad/)
   })
 
   it('supports tagged union objects inside arrays for creation, partial merge and branch switching', () => {
@@ -196,11 +196,11 @@ describe('schema-aware config patching', () => {
 
     expect(() => applyConfigPatches({ connect: [{ type: 'ws-reverse', url: '' }] }, taggedNode, [
       { kind: 'set', path: ['connect', '0', 'port'], raw: '3001' },
-    ])).toThrow(/没有配置项「connect\.0\.port」/)
+    ])).toThrow(/没有配置项 connect\.0\.port/)
 
     expect(() => applyConfigPatches({ connect: [] }, taggedNode, [
       { kind: 'merge', value: { connect: [{ type: 'ws-reverse', urll: 'ws://x' }] } },
-    ])).toThrow(/没有配置项「connect\.0\.urll」/)
+    ])).toThrow(/没有配置项 connect\.0\.urll/)
   })
 
   describe('list selectors', () => {

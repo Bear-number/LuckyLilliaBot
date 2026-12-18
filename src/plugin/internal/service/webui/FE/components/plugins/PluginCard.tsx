@@ -201,19 +201,19 @@ const PluginCard: React.FC<PluginCardProps> = ({
 
       {conflicts?.map(conflict => (
         <p key={conflict.service} className={`text-xs text-amber-600 dark:text-amber-400 break-words ${layout === 'list' ? 'mt-1.5' : 'mt-3'}`}>
-          和{conflict.with.map(other => `「${pluginTitle(other)}」`).join('、')}都提供 {conflict.service}，同时只能运行一个
+          与 {conflict.with.map(other => pluginTitle(other)).join('、')} 均提供 {conflict.service} 服务，同时仅能运行一个
         </p>
       ))}
 
       {(clientError || failure) && (
         <p className={`text-xs text-red-500 break-words [overflow-wrap:anywhere] line-clamp-3 ${layout === 'list' ? 'mt-1.5' : 'mt-3'}`} title={clientError ?? failure?.message}>
-          {clientError ? `界面模块没能加载：${clientError}` : `${failure!.where}出错了：${failure!.message}`}
+          {clientError ? `界面模块加载失败：${clientError}` : `${failure!.where}渲染出错：${failure!.message}`}
         </p>
       )}
 
       {plugin && plugin.reloadCount >= RELOAD_WARNING && (
         <p className={`text-xs text-amber-600 dark:text-amber-400 ${layout === 'list' ? 'mt-1.5' : 'mt-3'}`}>
-          已热重载 {plugin.reloadCount} 次，旧代码仍占着内存，建议找时间重启 Bot
+          已热重载 {plugin.reloadCount} 次，旧模块仍占用内存，建议适时重启 Bot
         </p>
       )}
     </>

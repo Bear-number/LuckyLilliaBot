@@ -31,8 +31,8 @@ const ProxyTest: React.FC<{ address: string }> = ({ address }) => {
 
   return (
     <div className="space-y-2">
-      <div className="text-sm font-medium text-theme">测试</div>
-      <div className="text-xs text-theme-muted">用上面填的代理地址访问下面的地址，不用先保存</div>
+      <div className="text-sm font-medium text-theme">连接测试</div>
+      <div className="text-xs text-theme-muted">直接使用上方填写的代理地址发起测试请求，无需先保存</div>
       <div className="flex gap-2">
         <input value={target} onChange={event => setTarget(event.target.value)} className="input-field flex-1 min-w-0 font-mono text-sm" />
         <button type="button" onClick={run} disabled={busy} className="btn-glass inline-flex items-center gap-1.5 text-sm whitespace-nowrap flex-shrink-0">
@@ -42,12 +42,12 @@ const ProxyTest: React.FC<{ address: string }> = ({ address }) => {
       </div>
       {result?.ok && (
         <div className="text-sm text-green-600 dark:text-green-400 break-words [overflow-wrap:anywhere]">
-          通了：HTTP {result.status}，{result.latency} 毫秒{result.proxy ? `，经 ${result.proxy}` : '（没填代理地址，这是直连的结果）'}
+          连接成功：HTTP {result.status}，{result.latency} ms{result.proxy ? `，经 ${result.proxy}` : '（未填代理地址，当前为直连）'}
         </div>
       )}
       {result && !result.ok && (
         <div className="text-sm text-red-500 break-words [overflow-wrap:anywhere]">
-          不通{result.proxy ? `（经 ${result.proxy}）` : result.proxy === '' ? '（没填代理地址，这是直连的结果）' : ''}：{result.error}
+          连接失败{result.proxy ? `（经 ${result.proxy}）` : result.proxy === '' ? '（未填代理地址，当前为直连）' : ''}：{result.error}
         </div>
       )}
     </div>

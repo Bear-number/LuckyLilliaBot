@@ -10,6 +10,7 @@ import { WebSocket } from 'ws'
 import { Config as LLBotConfig } from '@/common/types'
 import { DATA_DIR } from '@/common/globalVars'
 import { defaultConfig } from '@/main/config/defaultConfig'
+import Log from '@/main/log'
 import { deepMerge } from '@/common/utils/misc'
 import { builtinPlugins } from '@/plugin/internal'
 import BotsService from '@/universal/bots'
@@ -77,8 +78,15 @@ describe('builtin plugins', () => {
     writeFileSync(file, JSON.stringify({ version: 1, entries: [{ id: 'a0000002', name: 'builtin:satori', config: satori }] }))
 
     const ctx = new Context()
-    for (const plugin of [TimerService, Http, MockConfig, BotsService]) mounted.push(ctx.use(plugin))
-    mounted.push(ctx.use(PluginService, { file, roots: [], resolver: false, builtins: builtinPlugins }))
+    // As main.ts mounts them; Log provides ctx.logs, which builtin:logs injects
+    for (const plugin of [Log, TimerService, Http, MockConfig, BotsService]) {
+      const f = ctx.use(plugin)
+      mounted.push(f)
+      await f
+    }
+    const ps = ctx.use(PluginService, { file, roots: [], resolver: false, builtins: builtinPlugins })
+    mounted.push(ps)
+    await ps
 
     const id = (name: string) => ctx.plugins.list().find(status => status.name === name)!.id
     const states = () => Object.fromEntries(ctx.plugins.list().map(status => [status.name, status.state]))

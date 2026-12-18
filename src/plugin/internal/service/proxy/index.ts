@@ -43,10 +43,10 @@ export function createProxyRoutes(): Hono {
   routes.post('/proxy/test', async (c) => {
     const body = await c.req.json().catch(() => ({})) as { url?: unknown; proxyAgent?: unknown }
     const target = typeof body.url === 'string' && body.url.trim() ? body.url.trim() : DEFAULT_TEST_URL
-    if (!/^https?:\/\//.test(target)) return c.json({ success: false, message: '测试地址要以 http:// 或 https:// 开头' }, 400)
+    if (!/^https?:\/\//.test(target)) return c.json({ success: false, message: '测试地址需以 http:// 或 https:// 开头' }, 400)
     const address = typeof body.proxyAgent === 'string' ? body.proxyAgent.trim() : ''
     const problem = proxyUrlProblem(address)
-    if (problem) return c.json({ success: false, message: `代理地址${problem}` }, 400)
+    if (problem) return c.json({ success: false, message: problem === '代理地址格式无效' ? problem : `代理地址${problem}` }, 400)
     const agent = address ? new ProxyAgent(address) : undefined
     const proxy = address ? withoutPassword(address) : ''
     const started = Date.now()

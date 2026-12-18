@@ -138,9 +138,9 @@ describe('the builtin proxy', () => {
     expect(issues('')).toEqual([])
     expect(issues(' http://127.0.0.1:7890 ')).toEqual([])
     expect(issues('socks5://user:pass@127.0.0.1:1080')).toEqual([])
-    expect(issues('127.0.0.1:7890')).toEqual([{ path: ['proxyAgent'], message: '要以 http://、https:// 或 socks5:// 开头' }])
-    expect(issues('ftp://127.0.0.1:21')).toEqual([{ path: ['proxyAgent'], message: '要以 http://、https:// 或 socks5:// 开头' }])
-    expect(issues('http://exa mple:80')).toEqual([{ path: ['proxyAgent'], message: '这不是一个地址' }])
+    expect(issues('127.0.0.1:7890')).toEqual([{ path: ['proxyAgent'], message: '需以 http://、https:// 或 socks5:// 开头' }])
+    expect(issues('ftp://127.0.0.1:21')).toEqual([{ path: ['proxyAgent'], message: '需以 http://、https:// 或 socks5:// 开头' }])
+    expect(issues('http://exa mple:80')).toEqual([{ path: ['proxyAgent'], message: '代理地址格式无效' }])
   })
 
   it('tells local hosts', () => {

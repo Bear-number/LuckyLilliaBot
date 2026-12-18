@@ -12,7 +12,7 @@ export function webuiPatch(webui: Pick<Config['webui'], 'host' | 'port'>, locked
   return patch
 }
 
-/** "由…指定，这里改不了" for a pinned field */
+/** "已由…锁定，无法在此修改" for a pinned field */
 export function lockedBy(lock: EnvLock): string {
-  return lock.by.startsWith('-') ? `由启动参数 ${lock.by} 指定，这里改不了` : `由环境变量 ${lock.by} 指定，这里改不了`
+  return lock.by.startsWith('-') ? `已由启动参数 ${lock.by} 锁定，无法在此修改` : `已由环境变量 ${lock.by} 锁定，无法在此修改`
 }

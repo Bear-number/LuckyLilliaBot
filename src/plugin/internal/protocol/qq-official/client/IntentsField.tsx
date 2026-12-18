@@ -10,7 +10,7 @@ const INTENT_GROUPS: { title: string; intents: { value: QQOfficialIntent; label:
       { value: 'GROUP_AND_C2C_EVENT', label: '群聊和单聊消息', hint: '群里 @ 机器人的消息、单聊消息、加好友、机器人进退群、群消息接收开关' },
       { value: 'GROUP_MEMBER_EVENT', label: '群成员和入群申请', hint: '群成员进出、入群申请；需要在开放平台开通' },
       { value: 'INTERACTION', label: '互动事件', hint: '用户点击消息按钮、单聊快捷菜单' },
-      { value: 'MESSAGE_AUDIT', label: '消息审核', hint: '要审核的消息，等审核通过再拿到消息 ID' },
+      { value: 'MESSAGE_AUDIT', label: '消息审核', hint: '消息审核结果通知' },
     ],
   },
   {
@@ -43,7 +43,7 @@ export const IntentsField: React.FC<FieldProps<QQOfficialIntent[] | undefined>> 
     <div>
       <p className="flex items-start gap-2 text-xs text-amber-600 dark:text-amber-400 mb-3">
         <AlertTriangle size={14} className="flex-shrink-0 mt-0.5" />
-        订阅了机器人没有权限的事件，平台会直接断开连接，机器人停在离线；只勾开放平台上开通了的
+        勾选未开通权限的事件会导致平台断开连接，请仅勾选已在开放平台开通的事件
       </p>
       <div className="space-y-4">
         {INTENT_GROUPS.map(group => (

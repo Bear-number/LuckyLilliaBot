@@ -42,7 +42,7 @@ const DependencyList: React.FC<DependencyListProps> = ({ plugin, plugins }) => {
   const byId = new Map(plugins.map(other => [other.id, other]))
   const quote = (id: string) => {
     const other = byId.get(id)
-    return other ? `「${pluginTitle(other)}」` : id
+    return other ? pluginTitle(other) : id
   }
 
   const explainPackage = (dep: PackageDependencyInfo): string => {
@@ -105,10 +105,10 @@ const DependencyList: React.FC<DependencyListProps> = ({ plugin, plugins }) => {
                         type="button"
                         disabled={enabling !== null || trusting !== null}
                         onClick={() => enable(id)}
-                        title={`启用${quote(id)}`}
+                        title={`启用 ${quote(id)}`}
                         className="btn-glass text-xs px-3 py-1.5 max-w-full truncate shrink-0"
                       >
-                        启用{quote(id)}
+                        启用 {quote(id)}
                       </button>
                     ))}
                   </div>

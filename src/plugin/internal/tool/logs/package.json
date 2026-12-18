@@ -2,7 +2,7 @@
   "name": "@luckylillia-dev/plugin-logs",
   "version": "1.0.0",
   "type": "module",
-  "description": "Live logs in the WebUI",
+  "description": "View and filter live logs and manage log file settings",
   "main": "./lib/index.js",
   "files": [
     "lib"
@@ -27,8 +27,8 @@
     "category": "tool",
     "icon": "scroll-text",
     "description": {
-      "zh": "在 WebUI 里实时看日志",
-      "en": "Live logs in the WebUI"
+      "zh": "实时查看、筛选运行日志并管理日志文件设置",
+      "en": "View and filter live logs and manage log file settings"
     },
     "title": "日志",
     "builtin": {
