@@ -44,8 +44,8 @@ const recordSharedDir = (label: string) => `
 
 async function boot(options: { builtins?: BuiltinPlugin[]; storage?: boolean; hostDataDir?: string } = {}) {
   ctx = new Context()
-  await ctx.plugin(TimerService)
-  service = ctx.plugin(PluginService, {
+  await ctx.use(TimerService)
+  service = ctx.use(PluginService, {
     file: path.join(caseDir, 'plugins.json'),
     roots: [pluginRoot],
     builtins: options.builtins,

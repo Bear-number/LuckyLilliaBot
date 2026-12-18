@@ -24,8 +24,8 @@ async function boot(instance: string, roots = [root]) {
   const ctx = new Context()
   contexts.push(ctx)
   const file = path.join(work, `${instance}.json`)
-  await ctx.plugin(TimerService)
-  await ctx.plugin(PluginService, { file, roots, instance })
+  await ctx.use(TimerService)
+  await ctx.use(PluginService, { file, roots, instance })
   return { ctx, file }
 }
 

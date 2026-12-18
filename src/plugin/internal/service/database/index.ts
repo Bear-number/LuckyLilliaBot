@@ -18,8 +18,8 @@ export function apply(ctx: Context) {
   const file = configPaths.database()
   mkdirSync(path.dirname(file), { recursive: true })
   // The driver resolves the location of its file through std:fs
-  ctx.plugin(Fs)
-  ctx.plugin(NodeFs)
-  ctx.plugin(Database)
-  ctx.plugin(SQLiteDriver, { path: pathToFileURL(file).href })
+  ctx.use(Fs)
+  ctx.use(NodeFs)
+  ctx.use(Database)
+  ctx.use(SQLiteDriver, { path: pathToFileURL(file).href })
 }

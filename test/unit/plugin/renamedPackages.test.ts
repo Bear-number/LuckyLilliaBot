@@ -27,8 +27,8 @@ const newDir = () => path.join(root, '@luckylillia-dev', 'plugin-aiprovider')
 async function boot() {
   const ctx = new Context()
   contexts.push(ctx)
-  await ctx.plugin(TimerService)
-  await ctx.plugin(PluginService, { file: path.join(work, 'plugins.json'), roots: [root], instance: 'renamed' })
+  await ctx.use(TimerService)
+  await ctx.use(PluginService, { file: path.join(work, 'plugins.json'), roots: [root], instance: 'renamed' })
   return ctx
 }
 

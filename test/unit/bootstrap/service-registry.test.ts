@@ -53,7 +53,7 @@ describe('service registry under the pinned cordis version', () => {
   it('starts the host without an NT package and leaves account-dependent consumers waiting', async () => {
     const ctx = new Context()
     const fibers: Record<string, Fiber> = {}
-    const mount = (name: string, plugin: any, cfg?: unknown) => { fibers[name] = ctx.plugin(plugin, cfg) }
+    const mount = (name: string, plugin: any, cfg?: unknown) => { fibers[name] = ctx.use(plugin, cfg) }
     try {
       mount('timers', Timers)
       mount('config', MockConfig)

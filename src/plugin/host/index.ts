@@ -803,7 +803,7 @@ class PluginService extends Service {
         rt.error = undefined
         // A failing apply() is reported through the fiber state, not thrown here
         await Promise.resolve(fiber.update(rt.entry.config, true)).catch(() => {})
-        await fiber.await().catch(() => {})
+        await fiber.then(() => {}, () => {})
       }
       return this.status(rt)
     })
@@ -830,7 +830,7 @@ class PluginService extends Service {
       if (fiber) {
         rt.error = undefined
         await Promise.resolve(fiber.update(rt.entry.config, true)).catch(() => {})
-        await fiber.await().catch(() => {})
+        await fiber.then(() => {}, () => {})
       }
       return this.status(rt)
     })
@@ -1102,7 +1102,7 @@ class PluginService extends Service {
   private async restartBuiltin(rt: Runtime, builtin: BuiltinPlugin): Promise<ReloadResult> {
     if (!this.isDisabled(rt)) {
       await this.stop(rt)
-      await this.mount(rt, builtin.plugin)?.await().catch(() => {})
+      await this.mount(rt, builtin.plugin)?.then(() => {}, () => {})
     }
     return { status: 'reloaded' }
   }
@@ -1216,7 +1216,7 @@ class PluginService extends Service {
     const builtin = this.builtins.get(rt.entry.name)
     if (builtin) {
       const mounted = this.mount(rt, builtin.plugin)
-      await mounted?.await().catch(() => {})
+      await mounted?.then(() => {}, () => {})
       const current = this.runtimes.get(rt.entry.id)
       if (!current || current.fiber !== mounted) return
       if (mounted?.state === FiberState.FAILED || (!mounted && rt.error)) {
@@ -1234,7 +1234,7 @@ class PluginService extends Service {
       rt.error = mod.error
       return this.changed(rt.entry.id)
     }
-    await this.mount(rt, mod.plugin)?.await().catch(() => {})
+    await this.mount(rt, mod.plugin)?.then(() => {}, () => {})
   }
 
   private mount(rt: Runtime, plugin: Component): Fiber | undefined {
@@ -1248,11 +1248,10 @@ class PluginService extends Service {
     rt.packageBlocked = false
     rt.error = undefined
     try {
-      // ctx.plugin() hands back a thenable wrapper; internal/status reports the fiber itself
       // Mounted under a context carrying the entry's baseUrl, which the plugin's own context inherits. Also when
       // there is none: cordis 4 throws on a property it does not know, where ctx.baseUrl used to be undefined
       const parent = this.home.extend({ baseUrl: this.dataDirs?.baseUrl(rt.entry.name) })
-      const fiber = parent.plugin(plugin, rt.entry.config).ctx.fiber
+      const fiber = parent.use(plugin, rt.entry.config)
       this.fiberIds.set(fiber, rt.entry.id)
       this.dataDirs?.register(fiber, rt.entry.name)
       rt.fiber = fiber
@@ -1270,7 +1269,7 @@ class PluginService extends Service {
   private mountBuiltinStandby(builtin: BuiltinPlugin) {
     if (!builtin.standby) return
     try {
-      const fiber = this.home.plugin(builtin.standby).ctx.fiber
+      const fiber = this.home.use(builtin.standby)
       this.builtinStandby.set(builtin.name, fiber)
       this.builtinBranches.set(fiber, { name: builtin.name, standby: true })
       this.observeBuiltinFailure(fiber)
@@ -1291,7 +1290,7 @@ class PluginService extends Service {
           : this.entriesOf(name).some(rt => rt.fiber === current)
         const builtin = this.builtins.get(name)
         if (!builtin || !isCurrent() || !this.builtinPackages.package(name)) return
-        fiber.await().catch(error => this.lock(name, async () => {
+        fiber.then(() => {}, error => this.lock(name, async () => {
           if (isCurrent()) await this.restoreBuiltin(builtin, errorText(error))
         })).catch(error => this.ctx.logger.warn(errorText(error)))
         return
@@ -1316,7 +1315,7 @@ class PluginService extends Service {
     this.builtins.set(name, fallback)
     if (!shuttingDown()) {
       this.mountBuiltinStandby(fallback)
-      if (rt && !this.isDisabled(rt)) await this.mount(rt, fallback.plugin)?.await().catch(() => {})
+      if (rt && !this.isDisabled(rt)) await this.mount(rt, fallback.plugin)?.then(() => {}, () => {})
     }
     this.changed()
     // Consumers of the rejected update must not keep running against a now-older package version.
@@ -1370,7 +1369,7 @@ class PluginService extends Service {
       this.mount(rt, mod.plugin)
       rt.reloadCount++
     }
-    await Promise.all(targets.map(rt => rt.fiber?.await().catch(() => {})))
+    await Promise.all(targets.map(rt => rt.fiber?.then(() => {}, () => {})))
     return { status: 'reloaded' }
   }
 
@@ -1404,8 +1403,8 @@ class PluginService extends Service {
     const rt = id === undefined ? undefined : this.runtimes.get(id)
     if (!rt || rt.fiber !== fiber) return
     if (fiber.state === FiberState.FAILED) {
-      // await() rethrows the error the fiber failed with
-      fiber.await().catch((e) => {
+      // then() rejects with the error the fiber failed with
+      fiber.then(() => {}, (e) => {
         if (rt.fiber !== fiber) return
         rt.error = errorText(e)
         this.changed(rt.entry.id)

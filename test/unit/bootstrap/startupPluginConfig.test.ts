@@ -68,8 +68,8 @@ describe('applying --plugin-config during startup', () => {
     }))
 
     ctx = new Context()
-    await ctx.plugin(TimerService)
-    await ctx.plugin(PluginService, {
+    await ctx.use(TimerService)
+    await ctx.use(PluginService, {
       file: pluginsFile,
       dataDir: path.join(dir, 'plugin-data'),
       roots: [path.join(dir, 'plugins')],
@@ -117,8 +117,8 @@ describe('applying --plugin-config during startup', () => {
     }))
 
     ctx = new Context()
-    await ctx.plugin(TimerService)
-    await ctx.plugin(PluginService, {
+    await ctx.use(TimerService)
+    await ctx.use(PluginService, {
       file: pluginsFile,
       dataDir: path.join(dir, 'plugin-data'),
       roots: [root],
@@ -191,8 +191,8 @@ describe('applying --plugin-config during startup', () => {
       entries: [{ id: 'sat00001', name: 'builtin:satori', disabled: true }],
     }))
     ctx = new Context()
-    await ctx.plugin(TimerService)
-    await ctx.plugin(PluginService, {
+    await ctx.use(TimerService)
+    await ctx.use(PluginService, {
       file: pluginsFile,
       dataDir: path.join(dir, 'plugin-data'),
       roots: [path.join(dir, 'plugins')],

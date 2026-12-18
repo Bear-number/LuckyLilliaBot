@@ -6,7 +6,7 @@ let app: TestApp
 
 beforeEach(async () => {
   app = await createTestApp()
-  await app.ctx.plugin(plugin, { greeting: '早上好' })
+  await app.ctx.use(plugin, { greeting: '早上好' })
 })
 
 afterEach(() => app.dispose())

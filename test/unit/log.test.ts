@@ -32,7 +32,7 @@ describe('WebUI log records', () => {
     const listener = vi.fn()
     ctx.on('llob/log', listener)
     exporter.exportFile = true
-    await ctx.plugin({ name: 'protocol-worker', apply(child) { child.logger('qq-official').info('已上线: %s', 'Bot') } })
+    await ctx.use({ name: 'protocol-worker', apply(child) { child.logger('qq-official').info('已上线: %s', 'Bot') } })
     const record = getLogCache().at(-1)!
     expect(record).toMatchObject({ source: 'qq-official', plugin: owner, type: 'info', content: '已上线: Bot' })
     expect(logSource).toHaveBeenCalledWith(expect.objectContaining({ name: 'protocol-worker' }))

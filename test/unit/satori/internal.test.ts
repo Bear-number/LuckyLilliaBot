@@ -22,9 +22,9 @@ beforeEach(async () => {
     // A native group next to a deprecated OneBot compatibility method, as the NTQQ plugin builds bot.internal
     internal: { messages: Object.freeze({ getSingleMsg }), setGroupCard },
   }
-  await ctx.plugin(BotsService)
-  await ctx.plugin({ inject: ['bots'], apply(ctx: Context) { ctx.bots.register(ntBot) } })
-  await ctx.plugin(SatoriAdapter, { enable: true, host: '127.0.0.1', port: 0, token: TOKEN })
+  await ctx.use(BotsService)
+  await ctx.use({ inject: ['bots'], apply(ctx: Context) { ctx.bots.register(ntBot) } })
+  await ctx.use(SatoriAdapter, { enable: true, host: '127.0.0.1', port: 0, token: TOKEN })
 })
 afterEach(async () => { await ctx.fiber.dispose() })
 
@@ -92,7 +92,7 @@ describe('Satori internal API of the account', () => {
       user: { id: 'app-1', name: 'QQBot' }, sendMessage: async () => [],
       internal: officialInternal({ request: apiRequest } as unknown as QQOfficialApi),
     }
-    await ctx.plugin({ inject: ['bots'], apply(ctx: Context) { ctx.bots.register(qqBot) } })
+    await ctx.use({ inject: ['bots'], apply(ctx: Context) { ctx.bots.register(qqBot) } })
     const qqHeaders = { 'Satori-Platform': 'qq', 'Satori-User-ID': 'app-1' }
 
     const groupRes = await request('group/getGroupInfo', { headers: qqHeaders, body: JSON.stringify(['G_OPENID']) })
@@ -113,7 +113,7 @@ describe('ctx.satori.internal', () => {
     .all('/:action', async c => c.json({ action: c.req.param('action'), method: c.req.method, body: await c.req.text(), user: c.req.header('Satori-User-ID') }))
 
   it('serves a plugin route under its name, any method, behind the token, until the plugin goes away', async () => {
-    const plugin = ctx.plugin({ inject: ['satori'], apply: (ctx: Context) => { ctx.satori.internal('demo', extension()) } })
+    const plugin = ctx.use({ inject: ['satori'], apply: (ctx: Context) => { ctx.satori.internal('demo', extension()) } })
     await plugin
     expect(await (await request('demo/ping', { body: 'payload' })).json()).toEqual({ action: 'ping', method: 'POST', body: 'payload', user: '123456' })
     expect(await (await request('demo/ping', { method: 'GET', login: false })).json()).toMatchObject({ action: 'ping', method: 'GET' })

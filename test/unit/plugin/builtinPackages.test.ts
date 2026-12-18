@@ -40,8 +40,8 @@ async function writePackage(version = '1.1.0', source = '') {
 
 async function boot(builtins: BuiltinPlugin[] = [builtin]) {
   ctx = new Context()
-  await ctx.plugin(TimerService)
-  await ctx.plugin(PluginService, { file: path.join(dir, 'plugins.json'), roots: [root], builtins, resolver: false })
+  await ctx.use(TimerService)
+  await ctx.use(PluginService, { file: path.join(dir, 'plugins.json'), roots: [root], builtins, resolver: false })
   return ctx.plugins
 }
 
@@ -134,7 +134,7 @@ describe('official builtin npm packages', () => {
     }
     const failure = '{ inject: ["lateDependency"], apply() { throw new Error("standby broken") } }'
     const standby = mode === 'immediate' ? '{ apply() { throw new Error("standby broken") } }'
-      : mode === 'deferred' ? failure : '{ apply(ctx) { ctx.plugin(' + failure + ') } }'
+      : mode === 'deferred' ? failure : '{ apply(ctx) { ctx.use(' + failure + ') } }'
     await writePackage('1.1.0', 'export const builtin = { name: "builtin:example", manifest: {}, plugin: { apply(ctx) {'
       + ' globalThis.__builtinTrace.push("updated-main"); ctx.provide("mainChoice", "updated");'
       + ' ctx.effect(() => () => globalThis.__builtinTrace.push("updated-main-stopped")) } }, standby: ' + standby + ' }')
@@ -146,7 +146,7 @@ describe('official builtin npm packages', () => {
     if (mode !== 'immediate') {
       if (!disabled) await expect.poll(() => ctx!.get('mainChoice')).toBe('updated')
       expect(plugins.builtinPackageList()[0].activeVersion).toBe('1.1.0')
-      await ctx!.plugin({ apply(ctx) { ctx.provide('lateDependency', {}) } })
+      await ctx!.use({ apply(ctx) { ctx.provide('lateDependency', {}) } })
     }
     await expect.poll(() => ctx!.get('standbyChoice')).toBe('bundled')
     if (!disabled) await expect.poll(() => ctx!.get('mainChoice')).toBe('bundled')
@@ -167,14 +167,14 @@ describe('official builtin npm packages', () => {
       standby: { apply(ctx) { ctx.provide('standbyChoice', 'bundled') } },
     }
     const failure = '{ inject: ["lateDependency"], apply() { throw new Error("main delayed failure") } }'
-    const plugin = mode === 'direct' ? failure : '{ apply(ctx) { ctx.plugin(' + failure + ') } }'
+    const plugin = mode === 'direct' ? failure : '{ apply(ctx) { ctx.use(' + failure + ') } }'
     await writePackage('1.1.0', 'export const builtin = { name: "builtin:example", manifest: {}, plugin: ' + plugin
       + ', standby: { apply(ctx) { ctx.provide("standbyChoice", "updated") } } }')
     await new BuiltinPackages([bundled], root).approve(npmName, '1.1.0')
     const plugins = await boot([bundled])
     await expect.poll(() => ctx!.get('standbyChoice')).toBe('updated')
     expect(plugins.builtinPackageList()[0].activeVersion).toBe('1.1.0')
-    await ctx!.plugin({ apply(ctx) { ctx.provide('lateDependency', {}) } })
+    await ctx!.use({ apply(ctx) { ctx.provide('lateDependency', {}) } })
     await expect.poll(() => ctx!.get('mainChoice')).toBe('bundled')
     expect(ctx!.get('standbyChoice')).toBe('bundled')
     expect(plugins.list()[0]).toMatchObject({ version: '1.0.0', state: 'active' })

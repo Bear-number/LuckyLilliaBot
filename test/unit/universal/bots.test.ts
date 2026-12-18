@@ -30,14 +30,14 @@ let ctx: Context
 
 beforeEach(async () => {
   ctx = new Context()
-  await ctx.plugin(BotsService)
+  await ctx.use(BotsService)
 })
 
 describe('BotsService', () => {
   it('keeps a bot registered for as long as the plugin that registered it', async () => {
     const changes: boolean[] = []
     ctx.on('bot/status', changed => { changes.push(ctx.bots.get(changed.sid) === changed) })
-    const adapter = ctx.plugin({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(bot) } })
+    const adapter = ctx.use({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(bot) } })
     await adapter
     expect(ctx.bots.get(bot.sid)).toBe(bot)
     expect([...ctx.bots]).toEqual([bot])
@@ -135,7 +135,7 @@ describe('the host\'s listener policy', () => {
   })
 
   async function plugin(name: string, apply: (ctx: Context) => void) {
-    const fiber = ctx.plugin({ apply })
+    const fiber = ctx.use({ apply })
     await fiber
     owners.set(fiber.ctx.fiber, name)
   }

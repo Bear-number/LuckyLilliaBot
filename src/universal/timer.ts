@@ -24,12 +24,12 @@ class TimerAlias extends Service {
 
   /** @deprecated use `ctx.timeout()` instead */
   setTimeout(callback: () => void, delay: number): () => void {
-    return this.ctx.std.timer.setTimeout(callback, delay)
+    return this.ctx.std.timer.timeout(callback, delay)
   }
 
   /** @deprecated use `ctx.interval()` instead */
   setInterval(callback: () => void, delay: number): () => void {
-    return this.ctx.std.timer.setInterval(callback, delay)
+    return this.ctx.std.timer.interval(callback, delay)
   }
 
   timeout(callback: () => void, delay: number): () => void
@@ -57,8 +57,8 @@ class TimerAlias extends Service {
 const Timers = {
   name: 'timers',
   async apply(ctx: Context) {
-    await ctx.plugin(TimerService)
-    await ctx.plugin(TimerAlias)
+    await ctx.use(TimerService)
+    await ctx.use(TimerAlias)
   },
 }
 

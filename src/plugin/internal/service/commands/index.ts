@@ -15,7 +15,7 @@ export function apply(ctx: Context, config: CommandSettings) {
   ctx.on('internal/update', (next: CommandSettings) => {
     settings.current = next
   })
-  ctx.plugin(CommandService, settings)
+  ctx.use(CommandService, settings)
   ctx.inject(['webuiServer', 'commands'], (ctx) => {
     const routes = new Hono()
     routes.get('/commands', c => c.json({ success: true, data: ctx.commands.list() }))

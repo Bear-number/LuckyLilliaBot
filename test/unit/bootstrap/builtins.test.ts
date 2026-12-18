@@ -77,8 +77,8 @@ describe('builtin plugins', () => {
     writeFileSync(file, JSON.stringify({ version: 1, entries: [{ id: 'a0000002', name: 'builtin:satori', config: satori }] }))
 
     const ctx = new Context()
-    for (const plugin of [TimerService, HttpService, MockConfig, BotsService]) mounted.push(ctx.plugin(plugin))
-    mounted.push(ctx.plugin(PluginService, { file, roots: [], resolver: false, builtins: builtinPlugins }))
+    for (const plugin of [TimerService, HttpService, MockConfig, BotsService]) mounted.push(ctx.use(plugin))
+    mounted.push(ctx.use(PluginService, { file, roots: [], resolver: false, builtins: builtinPlugins }))
 
     const id = (name: string) => ctx.plugins.list().find(status => status.name === name)!.id
     const states = () => Object.fromEntries(ctx.plugins.list().map(status => [status.name, status.state]))
@@ -144,11 +144,11 @@ describe('builtin plugins', () => {
       return new Response('{}', { status: 503 })
     }))
     const ctx = new Context()
-    const timer = ctx.plugin(TimerService)
+    const timer = ctx.use(TimerService)
     await timer
-    const bots = ctx.plugin(BotsService)
+    const bots = ctx.use(BotsService)
     const builtins = builtinPlugins.filter(builtin => builtin.name === 'builtin:qq-official')
-    const service = ctx.plugin(PluginService, { file: path.join(tmp, 'qq-official.json'), roots: [], resolver: false, builtins })
+    const service = ctx.use(PluginService, { file: path.join(tmp, 'qq-official.json'), roots: [], resolver: false, builtins })
     await service
     try {
       const [enabled] = ctx.plugins.list()

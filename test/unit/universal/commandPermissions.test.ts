@@ -111,7 +111,7 @@ describe('central command permissions', () => {
       failed: () => {},
     })
     const register = (id: string) => {
-      const fiber = app.ctx.plugin({ inject: ['commands'], apply(ctx) {
+      const fiber = app.ctx.use({ inject: ['commands'], apply(ctx) {
         ctx.command('login').alias('connect').action(() => id)
       } })
       owners.set(fiber.ctx.fiber, id)

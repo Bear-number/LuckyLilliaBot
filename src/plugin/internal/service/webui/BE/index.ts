@@ -9,7 +9,7 @@ import { WebuiServer } from './server'
 export const WebUI = {
   name: 'builtin:webui',
   apply(ctx: Context) {
-    ctx.plugin(WebuiServer)
-    ctx.plugin(PluginRoutes)
+    ctx.use(WebuiServer)
+    ctx.use(PluginRoutes)
   },
 }

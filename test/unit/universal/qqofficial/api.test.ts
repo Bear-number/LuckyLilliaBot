@@ -18,7 +18,7 @@ beforeEach(async () => {
   })
   vi.stubGlobal('fetch', fetchMock)
   ctx = new Context()
-  await ctx.plugin(TimerService)
+  await ctx.use(TimerService)
 })
 
 afterEach(() => {

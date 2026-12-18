@@ -35,10 +35,10 @@ beforeEach(async () => {
     user: { id: '123456', name: 'TestBot' }, sendMessage, setGuildMemberRole, muteChannel,
     getFriendList: async () => ({ data: [] }),
   }
-  await ctx.plugin(BotsService)
-  ntqq = ctx.plugin(ntPlugin)
+  await ctx.use(BotsService)
+  ntqq = ctx.use(ntPlugin)
   await ntqq
-  await ctx.plugin(SatoriAdapter, { enable: true, host: '127.0.0.1', port: 0, token: '' })
+  await ctx.use(SatoriAdapter, { enable: true, host: '127.0.0.1', port: 0, token: '' })
   const satori = ctx.satori as unknown as { server: { dispatch: (body: unknown) => void } }
   vi.spyOn(satori.server, 'dispatch').mockImplementation(body => { dispatched.push(body as Record<string, any>) })
 })
@@ -92,7 +92,7 @@ describe('events', () => {
   })
 
   it('numbers events and logins across all platforms', async () => {
-    await ctx.plugin({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official) } })
+    await ctx.use({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official) } })
     await message('nt')
     await ctx.bots.dispatch(official, {
       sn: 1, type: 'message-created', self_id: 'APPID', platform: 'qq', timestamp: 0,
@@ -114,18 +114,18 @@ describe('events', () => {
       login: { sn: previous.sn, platform: 'ntqq', adapter: 'luckylillia-ntqq', user: { id: '123456', name: 'TestBot' } },
     })
     expect((await request('login.get', 'ntqq', '123456', {})).status).toBe(403)
-    await ctx.plugin(ntPlugin)
+    await ctx.use(ntPlugin)
     expect(dispatched[1]).toMatchObject({ type: 'login-added', login: { platform: 'ntqq', adapter: 'luckylillia-ntqq', user: { id: '123456' } } })
     expect(dispatched[1].login.sn).toBeGreaterThan(previous.sn)
   })
 
   it('keeps login numbers unique after another bot is removed and registered again', async () => {
     const plugin = { inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official) } }
-    const first = ctx.plugin(plugin)
+    const first = ctx.use(plugin)
     await first
     const ntLogin = await (await request('login.get', 'ntqq', '123456', {})).json()
     await first.dispose()
-    const second = ctx.plugin(plugin)
+    const second = ctx.use(plugin)
     await second
     expect(dispatched.map(event => event.type)).toEqual(['login-added', 'login-removed', 'login-added'])
     expect(dispatched[1].login.sn).toBe(dispatched[0].login.sn)
@@ -147,7 +147,7 @@ describe('API', () => {
 
   it('publishes canonical platforms and branded adapters for every login in WebSocket READY', async () => {
     const telegram: Bot = { platform: 'telegram', selfId: 'TGID', sid: 'telegram:TGID', status: 1, sendMessage: async () => [] }
-    await ctx.plugin({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official); ctx.bots.register(telegram) } })
+    await ctx.use({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official); ctx.bots.register(telegram) } })
     const { server } = ctx.satori as unknown as { server: { httpServer: Server } }
     await vi.waitFor(() => expect(server.httpServer.listening).toBe(true))
     const socket = new WebSocket(`ws://127.0.0.1:${(server.httpServer.address() as AddressInfo).port}/v1/events`)
@@ -197,7 +197,7 @@ describe('API', () => {
 
   it('passes the referrer through for a passive reply', async () => {
     const send = vi.spyOn(official, 'sendMessage')
-    await ctx.plugin({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official) } })
+    await ctx.use({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official) } })
     expect((await request('message.create', 'qq', 'APPID', { channel_id: 'G1', content: 'hi', referrer: { msg_id: 'M1' } })).status).toBe(200)
     expect(send).toHaveBeenCalledExactlyOnceWith('G1', 'hi', { relay: true, referrer: { msg_id: 'M1' } })
     send.mockRestore()
@@ -206,7 +206,7 @@ describe('API', () => {
   it('converts adapter-prefixed elements when editing a message too', async () => {
     const editMessage = vi.fn(async () => {})
     const bot: Bot = { ...official, editMessage }
-    await ctx.plugin({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(bot) } })
+    await ctx.use({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(bot) } })
     const response = await request('message.update', 'qq', 'APPID', {
       channel_id: 'G1', message_id: 'M1', content: '<luckylillia-qq:markdown>hi</luckylillia-qq:markdown>',
     })
@@ -221,7 +221,7 @@ describe('API', () => {
   })
 
   it('advertises each bot\'s methods and features and returns 404 for missing methods', async () => {
-    await ctx.plugin({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official) } })
+    await ctx.use({ inject: ['bots'], apply: (ctx: Context) => { ctx.bots.register(official) } })
     const login = await (await request('login.get', 'ntqq', '123456', {})).json()
     expect(login).toMatchObject({ platform: 'ntqq', adapter: 'luckylillia-ntqq', user: { id: '123456', name: 'TestBot' } })
     expect(login.features).toEqual(expect.arrayContaining(['message.create', 'friend.list', 'guild.member.role.set', 'message.face', 'guild.plain']))

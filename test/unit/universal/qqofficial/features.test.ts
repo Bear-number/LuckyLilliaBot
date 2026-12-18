@@ -96,9 +96,9 @@ async function start(config: Partial<QQOfficialConfig> = {}) {
   ctx = new Context()
   logged = []
   ctx.logger.exporter({ export: message => logged.push(message) })
-  await ctx.plugin(TimerService)
-  await ctx.plugin(BotsService)
-  await ctx.plugin(QQOfficial, { appId: 'APPID', secret: 's', ...config })
+  await ctx.use(TimerService)
+  await ctx.use(BotsService)
+  await ctx.use(QQOfficial, { appId: 'APPID', secret: 's', ...config })
   await vi.waitFor(() => expect(ctx.bots.get('qq:APPID')?.status).toBe(Status.ONLINE))
 }
 
@@ -719,7 +719,7 @@ describe('guilds', () => {
 
   it('runs the same registered command in a group and a guild without treating its own guild messages as input', async () => {
     await start()
-    await ctx.plugin(CommandService)
+    await ctx.use(CommandService)
     const bots: Bot[] = []
     ctx.command('unified').action(({ session }) => { bots.push(session.bot); return 'ok' })
     groupAt('CMD1', ' /unified')
@@ -734,7 +734,7 @@ describe('guilds', () => {
 
   it('publishes a single Satori login for group and guild events and routes guild sends through it', async () => {
     await start()
-    await ctx.plugin(SatoriAdapter, { enable: true, host: '127.0.0.1', port: 0, token: '' })
+    await ctx.use(SatoriAdapter, { enable: true, host: '127.0.0.1', port: 0, token: '' })
     const server = (ctx.satori as any).server
     await vi.waitFor(() => expect(server.httpServer?.listening).toBe(true))
     const socket = new WebSocket(`ws://127.0.0.1:${server.httpServer.address().port}/v1/events`)

@@ -10,21 +10,21 @@ describe('optional FFmpeg service', () => {
     ctx = new Context()
     installFFmpegBridge(ctx)
     let restarts = 0
-    await ctx.plugin(() => { restarts++ })
+    await ctx.use(() => { restarts++ })
     expect(() => getFFmpegAddon()).toThrow(FFmpegUnavailableError)
     const provider = (version: string) => class extends Service {
       constructor(scope: Context) { super(scope, 'ffmpeg') }
       version() { return version }
       async probe() { return { width: 32, height: 24, duration: 1, format: version, size: 100 } }
     }
-    const first = ctx.plugin(provider('first'))
+    const first = ctx.use(provider('first'))
     await first
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(getFFmpegAddon().version()).toBe('first')
     expect((await getFFmpegAddon().probe('x')).format).toBe('first')
     await first.dispose()
     expect(() => getFFmpegAddon()).toThrow(/@luckylillia-dev\/plugin-ffmpeg/)
-    await ctx.plugin(provider('updated'))
+    await ctx.use(provider('updated'))
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(getFFmpegAddon().version()).toBe('updated')
     expect(restarts).toBe(1)
@@ -35,7 +35,7 @@ describe('optional FFmpeg service', () => {
   it('keeps failed providers unavailable and identifies install guidance across module reloads', async () => {
     ctx = new Context()
     installFFmpegBridge(ctx)
-    const failed = ctx.plugin(class extends Service {
+    const failed = ctx.use(class extends Service {
       constructor(scope: Context) {
         super(scope, 'ffmpeg')
         throw new Error('corrupt native module')

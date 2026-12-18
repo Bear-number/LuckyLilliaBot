@@ -20,7 +20,7 @@ let gateway: Gateway | undefined
 
 beforeEach(async () => {
   ctx = new Context()
-  await ctx.plugin(TimerService)
+  await ctx.use(TimerService)
   connections = []
   onConnection = () => {}
   wss = new WebSocketServer({ port: 0, host: '127.0.0.1' })

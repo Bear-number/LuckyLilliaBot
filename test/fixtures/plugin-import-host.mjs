@@ -31,11 +31,11 @@ await fixture('middle', {
 }, { provider: '^1.0.0' })
 await fs.writeFile(file, JSON.stringify({ version: 1, entries: [], trusted: ['provider', 'consumer', 'middle'] }))
 const ctx = new Context()
-const timers = ctx.plugin(Timers)
+const timers = ctx.use(Timers)
 await timers
 let host
 try {
-  host = ctx.plugin(PluginService, { file, roots: [plugins] })
+  host = ctx.use(PluginService, { file, roots: [plugins] })
   await host
   const service = ctx.plugins
   const find = name => service.list().find(p => p.name === name)

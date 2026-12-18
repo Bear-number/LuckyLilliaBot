@@ -15,7 +15,7 @@ let ctx: Context
 
 beforeEach(async () => {
   ctx = new Context()
-  await ctx.plugin(BotsService)
+  await ctx.use(BotsService)
 })
 
 describe('markdown fallback', () => {

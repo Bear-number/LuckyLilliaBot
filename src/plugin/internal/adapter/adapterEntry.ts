@@ -20,7 +20,7 @@ export function adapterEntry<T extends { enable: boolean }>(
     // Awaited so that an adapter failing to start fails the entry, not just a child of it
     async apply(ctx: Context, config: Omit<T, 'enable'>) {
       // The entry switch is what turns an adapter on; its `enable` flag only ever says yes now
-      await ctx.plugin(plugin, { ...config, enable: true, ...fromBotSettings(ctx.config.get()) } as T)
+      await ctx.use(plugin, { ...config, enable: true, ...fromBotSettings(ctx.config.get()) } as T)
     },
   }
 }

@@ -42,11 +42,11 @@ afterAll(() => {
 beforeEach(async () => {
   ctx = new Context()
   // The shell needs nothing but the settings
-  await ctx.plugin(class extends Stub {
+  await ctx.use(class extends Stub {
     constructor(ctx: Context) { super(ctx, 'config') }
     get() { return { webui: { enable: false, host: '127.0.0.1', port: 0 } } }
   })
-  await ctx.plugin(WebuiServer)
+  await ctx.use(WebuiServer)
   app = (ctx.webuiServer as unknown as { app: Hono }).app
 })
 
@@ -59,7 +59,7 @@ describe('WebuiServer.route', () => {
       const body = await c.req.parseBody()
       return c.text((body.file as File).name)
     })
-    const plugin = ctx.plugin({ inject: ['webuiServer'], apply: (ctx: Context) => { ctx.webuiServer.route('/api/demo/', demo) } })
+    const plugin = ctx.use({ inject: ['webuiServer'], apply: (ctx: Context) => { ctx.webuiServer.route('/api/demo/', demo) } })
     await plugin
 
     expect(await (await request('/api/demo')).text()).toBe('ok')
@@ -78,14 +78,14 @@ describe('WebuiServer.route', () => {
 
   it('never shadows a built-in route', async () => {
     const hijack = new Hono().all('*', c => c.text('hijacked'))
-    await ctx.plugin({ inject: ['webuiServer'], apply: (ctx: Context) => { ctx.webuiServer.route('/api/config', hijack) } })
+    await ctx.use({ inject: ['webuiServer'], apply: (ctx: Context) => { ctx.webuiServer.route('/api/config', hijack) } })
     expect(await (await request('/api/config')).text()).not.toBe('hijacked')
     expect(await (await request('/api/config/extra')).text()).toBe('hijacked')
   })
 
   it('serves public routes outside /api without the login, and keeps the two apart', async () => {
     const hook = { fetch: () => new Response('public') }
-    const plugin = ctx.plugin({ inject: ['webuiServer'], apply: (ctx: Context) => { ctx.webuiServer.route('/hooks', hook, { public: true }) } })
+    const plugin = ctx.use({ inject: ['webuiServer'], apply: (ctx: Context) => { ctx.webuiServer.route('/hooks', hook, { public: true }) } })
     await plugin
     expect(await (await request('/hooks/github', {}, {})).text()).toBe('public')
     expect(() => ctx.webuiServer.route('/api/hooks', hook, { public: true })).toThrow('must not be under /api')

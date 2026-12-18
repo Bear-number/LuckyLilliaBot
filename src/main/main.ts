@@ -68,8 +68,8 @@ async function onLoad() {
 
   // Awaited: until their exporters are in, log lines go nowhere (the migration below logs what it moved).
   // Each awaits to the exporter itself: both load at once, neither injecting a service
-  const log = await ctx.plugin(Log)
-  const consoleExporter = await ctx.plugin(LoggerConsole, {
+  const log = await ctx.use(Log)
+  const consoleExporter = await ctx.use(LoggerConsole, {
     // 2 = INFO, 3 = DEBUG
     levels: {
       default: getLogLevel()
@@ -116,14 +116,14 @@ async function onLoad() {
     process.exit(1)
   }
   ctx.logger('main').info(`实例 ${instance.name}（${instance.reason}），配置在 ${configPaths.instance()}`)
-  // PluginService injects std:timer. Cordis await() returns immediately for a PENDING fiber, so make this dependency
-  // active before mounting it; startup --plugin actions must wait for its scan and shared-directory registration.
-  await ctx.plugin(Timers)
-  ctx.plugin(HttpService)
-  ctx.plugin(ConfigService)
-  ctx.plugin(BotsService)
+  // PluginService injects std:timer. Cordis settles a PENDING fiber immediately, so make this dependency active
+  // before mounting it; startup --plugin actions must wait for its scan and shared-directory registration.
+  await ctx.use(Timers)
+  ctx.use(HttpService)
+  ctx.use(ConfigService)
+  ctx.use(BotsService)
   // Builtins and optional npm protocol/adapter packages share the same entry lifecycle.
-  const plugins = ctx.plugin(PluginService, {
+  const plugins = ctx.use(PluginService, {
     file: configPaths.plugins(),
     dataDir: configPaths.pluginData(),
     hostDataDir: configPaths.sharedPluginData(),
@@ -133,7 +133,7 @@ async function onLoad() {
     trust: true,
   })
   // Reads the market's npm registries; waits for the plugin service like the builtins do
-  ctx.plugin(CoreUpdate)
+  ctx.use(CoreUpdate)
 
   // The settings are the instance's, fixed at startup: applied now and watched from here on
   ctx.inject(['config'], (ctx) => {

@@ -651,9 +651,9 @@ describe('the market', () => {
     const caseDir = mkdtempSync(path.join(workDir, 'case-'))
     pluginRoot = path.join(caseDir, 'plugins')
     ctx = new Context()
-    await ctx.plugin(TimerService)
+    await ctx.use(TimerService)
     pluginsFile = path.join(caseDir, 'plugins.json')
-    service = ctx.plugin(PluginService, { file: pluginsFile, roots: [pluginRoot], trust: true })
+    service = ctx.use(PluginService, { file: pluginsFile, roots: [pluginRoot], trust: true })
     await service
     market = new Market(ctx, new Registry(registry.url), pluginRoot)
   })
@@ -809,7 +809,7 @@ describe('the market', () => {
   const BUILTIN = '@luckylillia-dev/plugin-example'
   const setupBuiltin = async () => {
     await service?.dispose()
-    service = ctx.plugin(PluginService, {
+    service = ctx.use(PluginService, {
       file: pluginsFile, roots: [pluginRoot], trust: true, builtins: [{
         name: 'builtin:example', title: '示例内置插件', manifest: {},
         npm: { name: BUILTIN, version: '1.0.0', abi: 1 },
@@ -827,9 +827,9 @@ describe('the market', () => {
 
   const peerInstance = async (instance: string, extra: Partial<PluginService.Config> = {}) => {
     const peer = new Context()
-    await peer.plugin(TimerService)
+    await peer.use(TimerService)
     const file = path.join(path.dirname(pluginRoot), instance, 'plugins.json')
-    const plugins = peer.plugin(PluginService, { file, roots: [pluginRoot], trust: true, ...extra })
+    const plugins = peer.use(PluginService, { file, roots: [pluginRoot], trust: true, ...extra })
     otherServices.push(plugins)
     await plugins
     return { ctx: peer, file, market: new Market(peer, new Registry(registry.url), pluginRoot) }
@@ -2228,8 +2228,8 @@ describe('the market', () => {
 
     await service!.dispose()
     ctx = new Context()
-    await ctx.plugin(TimerService)
-    service = ctx.plugin(PluginService, { file: pluginsFile, roots: [pluginRoot], trust: true })
+    await ctx.use(TimerService)
+    service = ctx.use(PluginService, { file: pluginsFile, roots: [pluginRoot], trust: true })
     await service
     market = new Market(ctx, new Registry(registry.url), pluginRoot)
     expect(ctx.plugins.list()).toEqual([])

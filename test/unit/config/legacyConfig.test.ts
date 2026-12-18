@@ -100,11 +100,11 @@ async function pluginContext(options: { trusted?: boolean; disabled?: boolean; c
     id: 'legacy01', name, disabled: options.disabled !== false, config: options.config ?? { http: { port: 3081, token: 'secret' } },
   }] }))
   const ctx = new Context()
-  const timer = ctx.plugin(TimerService)
-  mounted.push(timer, ctx.plugin(BaseConfig))
+  const timer = ctx.use(TimerService)
+  mounted.push(timer, ctx.use(BaseConfig))
   // A fiber awaited while still pending resolves at once, so let timer come up first
   await timer
-  const plugins = ctx.plugin(PluginService, { file, roots: [root], trust: true })
+  const plugins = ctx.use(PluginService, { file, roots: [root], trust: true })
   mounted.push(plugins)
   await plugins
   return { ctx, file, name }

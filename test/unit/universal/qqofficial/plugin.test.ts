@@ -93,9 +93,9 @@ beforeEach(async () => {
   ctx = new Context()
   logged = []
   ctx.logger.exporter({ export: message => logged.push(message) })
-  await ctx.plugin(TimerService)
-  await ctx.plugin(BotsService)
-  await ctx.plugin(QQOfficial, { appId: 'APPID', secret: 's', sandbox: false, intents: ['GROUP_AND_C2C_EVENT', 'INTERACTION'] })
+  await ctx.use(TimerService)
+  await ctx.use(BotsService)
+  await ctx.use(QQOfficial, { appId: 'APPID', secret: 's', sandbox: false, intents: ['GROUP_AND_C2C_EVENT', 'INTERACTION'] })
   await vi.waitFor(() => expect(ctx.bots.get('qq:APPID')?.status).toBe(Status.ONLINE))
 })
 
@@ -136,7 +136,7 @@ describe('QQOfficial', () => {
 
   it('counts successful activity independently of log output, ignoring duplicate messages and non-message events', async () => {
     // The bot already connected without WebUI; adding it later makes the optional route available.
-    await ctx.plugin(TestWebui)
+    await ctx.use(TestWebui)
     await vi.waitFor(() => expect((ctx.webuiServer as unknown as TestWebui).routes.size).toBe(1))
     const initial = await dashboard()
     expect(initial).toMatchObject({
@@ -162,7 +162,7 @@ describe('QQOfficial', () => {
   })
 
   it('keeps counters across a gateway reconnect and resets them when the plugin is enabled again', async () => {
-    await ctx.plugin(TestWebui)
+    await ctx.use(TestWebui)
     await vi.waitFor(() => expect((ctx.webuiServer as unknown as TestWebui).routes.size).toBe(1))
     const bot = ctx.bots.get('qq:APPID')!
     await bot.sendMessage('G1', 'before reconnect')
@@ -174,7 +174,7 @@ describe('QQOfficial', () => {
     expect(await dashboard()).toMatchObject({ messageSent: 1, startedAt: initial.startedAt })
     await unload(ctx, QQOfficial)
     await vi.waitFor(() => expect((ctx.webuiServer as unknown as TestWebui).routes.size).toBe(0))
-    await ctx.plugin(QQOfficial, { appId: 'APPID', secret: 's' })
+    await ctx.use(QQOfficial, { appId: 'APPID', secret: 's' })
     await vi.waitFor(() => expect(ctx.bots.get('qq:APPID')?.status).toBe(Status.ONLINE))
     const restarted = await dashboard()
     expect(restarted).toMatchObject({ messageReceived: 0, messageSent: 0 })
@@ -185,10 +185,10 @@ describe('QQOfficial', () => {
   it('serves a safe empty dashboard while credentials are missing and removes it on disposal', async () => {
     const other = new Context()
     try {
-      await other.plugin(TimerService)
-      await other.plugin(BotsService)
-      await other.plugin(TestWebui)
-      await other.plugin(QQOfficial, { appId: '', secret: '', sandbox: true })
+      await other.use(TimerService)
+      await other.use(BotsService)
+      await other.use(TestWebui)
+      await other.use(QQOfficial, { appId: '', secret: '', sandbox: true })
       await vi.waitFor(() => expect((other.webuiServer as unknown as TestWebui).routes.size).toBe(1))
       const stats = await dashboard(other)
       expect(stats).toMatchObject({ appId: '', status: Status.OFFLINE, configured: false, sandbox: true, messageReceived: 0, messageSent: 0 })
@@ -236,7 +236,7 @@ describe('QQOfficial', () => {
   })
 
   it('runs the echo fixture plugin on a group @ message', async () => {
-    await ctx.plugin(Echo, { prefix: 'echo ' })
+    await ctx.use(Echo, { prefix: 'echo ' })
     groupAt('M9', ' echo hi')
     await vi.waitFor(() => expect(messages()).toHaveLength(1))
     expect(messages()[0].body).toEqual({
@@ -360,9 +360,9 @@ describe('QQOfficial', () => {
   it('fails to start with wrong credentials, saying why', async () => {
     (globalThis.fetch as ReturnType<typeof vi.fn>).mockImplementation(async () => json(200, { code: 10004, message: '机器人不存在' }))
     const other = new Context()
-    await other.plugin(TimerService)
-    await other.plugin(BotsService)
-    await expect(other.plugin(QQOfficial, { appId: 'NOPE', secret: 's', sandbox: false, intents: ['GROUP_AND_C2C_EVENT'] }))
+    await other.use(TimerService)
+    await other.use(BotsService)
+    await expect(other.use(QQOfficial, { appId: 'NOPE', secret: 's', sandbox: false, intents: ['GROUP_AND_C2C_EVENT'] }))
       .rejects.toThrow('机器人不存在')
     expect(other.bots.get('qq:NOPE')).toBeUndefined()
   })

@@ -18,7 +18,7 @@ const config = (overrides: Partial<QQOfficialConfig> = {}) => ({
 
 beforeEach(async () => {
   ctx = new Context()
-  await ctx.plugin(TimerService)
+  await ctx.use(TimerService)
   records = []
   menuItems = []
   internal = {

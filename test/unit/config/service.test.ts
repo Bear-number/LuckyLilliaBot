@@ -34,7 +34,7 @@ let ctx: Context
 
 async function boot() {
   ctx = new Context()
-  await ctx.plugin(ConfigService)
+  await ctx.use(ConfigService)
   ctx.config.get() // creates the file from the template for a new instance
   return ctx.config
 }
@@ -286,7 +286,7 @@ describe('a config file that will not parse', () => {
     write({ webui: { port: 1 } })
     writeFileSync(settingsFile, '{ broken')
     ctx = new Context()
-    await ctx.plugin(ConfigService)
+    await ctx.use(ConfigService)
     expect(ctx.config.get().webui.port).toBe(defaultConfigFile.webui.port)
     expect(readFileSync(settingsFile, 'utf8')).toBe('{ broken')
   })

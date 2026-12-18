@@ -27,8 +27,8 @@ const readEntries = () => JSON.parse(readFileSync(file, 'utf8')).entries
 
 async function boot() {
   ctx = new Context()
-  await ctx.plugin(TimerService)
-  service = ctx.plugin(PluginService, { file, roots: [pluginRoot] })
+  await ctx.use(TimerService)
+  service = ctx.use(PluginService, { file, roots: [pluginRoot] })
   await service
   return ctx.plugins
 }

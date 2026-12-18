@@ -51,7 +51,7 @@ let app: TestApp
 
 beforeEach(async () => {
   app = await createTestApp()
-  await app.ctx.plugin(plugin, { greeting: '早上好' })
+  await app.ctx.use(plugin, { greeting: '早上好' })
 })
 
 afterEach(() => app.dispose())
@@ -77,7 +77,7 @@ it('发送原生 markdown 或默认降级内容', async () => {
 | API | 用途 |
 |---|---|
 | `await createTestApp()` | 带 `bots`/`commands`/`http`/`timer` 的 `Context` 和临时存储 |
-| `await app.ctx.plugin(plugin, config)` | 挂载被测插件 |
+| `await app.ctx.use(plugin, config)` | 挂载被测插件 |
 | `app.bot({ platform?, selfId?, features?, internal? })` | 注册假 Bot，默认 `test:bot` |
 | `bot.receive(content, options?)` | 模拟消息，等待处理完成并返回期间发送的元素标记 |
 | `bot.sent` | 全部发送记录，含 `channelId`/`content` |

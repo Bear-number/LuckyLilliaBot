@@ -68,7 +68,7 @@ beforeEach(async () => {
   far = `http://far.invalid:${port}`
   near = `http://127.0.0.1:${port}`
   ctx = new Context()
-  await ctx.plugin(HttpService)
+  await ctx.use(HttpService)
 })
 
 afterEach(async () => {
@@ -85,7 +85,7 @@ describe('the builtin proxy', () => {
     const fetchHook = vi.fn()
     ctx.on('http/fetch-init', fetchHook)
     expect(ctx.http.proxy(far, { proxyAgent: address })).toBe('')
-    await ctx.plugin(Proxy, { proxyAgent: address })
+    await ctx.use(Proxy, { proxyAgent: address })
     expect(ctx.http.proxy(far)).toBe(address)
     expect(ctx.http.proxy(near)).toBe('')
     expect(ctx.http.proxy(far, { proxyAgent: '' })).toBe('')
@@ -95,7 +95,7 @@ describe('the builtin proxy', () => {
     expect(extended.proxy('/resource', { proxyAgent: '' })).toBe('')
     await unload(ctx, Proxy)
     expect(extended.proxy('/resource')).toBe('')
-    await ctx.plugin(Proxy, { proxyAgent: '' })
+    await ctx.use(Proxy, { proxyAgent: '' })
     expect(ctx.http.proxy(far)).toBe('')
     expect(extended.proxy('/resource')).toBe(override)
     expect(fetchHook).not.toHaveBeenCalled()
@@ -106,7 +106,7 @@ describe('the builtin proxy', () => {
     const address = new URL('https://127.0.0.1:9')
     address.username = 'fixture:user'
     address.password = 'fixture password'
-    await ctx.plugin(Proxy, { proxyAgent: address.href })
+    await ctx.use(Proxy, { proxyAgent: address.href })
     // Compare booleans so even a failing assertion cannot print authentication values.
     expect(ctx.http.proxy(far) === address.href).toBe(true)
     const invalid = 'http://fixture:never-print@exa mple:9'
@@ -115,7 +115,7 @@ describe('the builtin proxy', () => {
     expect(() => ctx.http.proxy(far, { proxyAgent: 'ftp://127.0.0.1:9' })).toThrow('Invalid proxy address')
     await expect(text(far, { proxyAgent: invalid })).rejects.toThrow('Invalid proxy address')
     await unload(ctx, Proxy)
-    await ctx.plugin(Proxy, { proxyAgent: invalid })
+    await ctx.use(Proxy, { proxyAgent: invalid })
     expect(() => ctx.http.proxy(far)).toThrow('Invalid proxy address')
     expect(hits).toEqual([])
   })
@@ -141,7 +141,7 @@ describe('the builtin proxy', () => {
   })
 
   it('leaves ctx.http alone without an address', async () => {
-    await ctx.plugin(Proxy, { proxyAgent: '' })
+    await ctx.use(Proxy, { proxyAgent: '' })
     expect(await text(`${near}/x`)).toBe('hello')
     await expect(text(`${far}/x`)).rejects.toMatchObject({ name: 'HttpError', code: 'ENOTFOUND' })
     expect(hits).toEqual(['/x'])
@@ -153,7 +153,7 @@ describe('the builtin proxy', () => {
       const url = new URL(proxy.url)
       url.username = 'me'
       url.password = 'secret'
-      await ctx.plugin(Proxy, { proxyAgent: url.href })
+      await ctx.use(Proxy, { proxyAgent: url.href })
       expect(await text(`${far}/via`)).toBe('hello')
       expect(proxy.tunnels).toEqual([{ target: `far.invalid:${port}`, authorization: `Basic ${Buffer.from('me:secret').toString('base64')}` }])
       expect(await text(`${near}/local`)).toBe('hello')
@@ -170,7 +170,7 @@ describe('the builtin proxy', () => {
   it('takes the address a request names, without itself having one', async () => {
     const proxy = await startConnectProxy()
     try {
-      await ctx.plugin(Proxy, { proxyAgent: '' })
+      await ctx.use(Proxy, { proxyAgent: '' })
       const client = ctx.http.extend({ proxyAgent: proxy.url })
       expect(await client.get(`${far}/named`, { responseType: 'text' })).toBe('hello')
       // Named, it applies to local hosts too
@@ -187,7 +187,7 @@ describe('the builtin proxy', () => {
   it('goes through a socks5 proxy', async () => {
     const socks = await startSocks5()
     try {
-      await ctx.plugin(Proxy, { proxyAgent: socks.url })
+      await ctx.use(Proxy, { proxyAgent: socks.url })
       expect(await text(`${far}/socks`)).toBe('hello')
       expect(socks.targets).toEqual([`far.invalid:${port}`])
     } finally {
@@ -198,7 +198,7 @@ describe('the builtin proxy', () => {
   it('stops when switched off', async () => {
     const proxy = await startConnectProxy()
     try {
-      await ctx.plugin(Proxy, { proxyAgent: proxy.url })
+      await ctx.use(Proxy, { proxyAgent: proxy.url })
       expect(await text(`${far}/on`)).toBe('hello')
       await unload(ctx, Proxy)
       await expect(text(`${far}/off`)).rejects.toMatchObject({ code: 'ENOTFOUND' })
@@ -239,7 +239,7 @@ describe('the builtin proxy', () => {
     const closedPort = (closed.address() as AddressInfo).port
     await new Promise(resolve => closed.close(resolve))
 
-    await ctx.plugin(Proxy, { proxyAgent: `http://myuser:mysecret@127.0.0.1:${closedPort}` })
+    await ctx.use(Proxy, { proxyAgent: `http://myuser:mysecret@127.0.0.1:${closedPort}` })
 
     const httpErr = await text(`${far}/fail`).catch(e => e)
     expect(httpErr).toMatchObject({ name: 'HttpError', code: 'ECONNREFUSED', proxy: `http://127.0.0.1:${closedPort}` })

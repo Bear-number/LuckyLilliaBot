@@ -39,10 +39,10 @@ try {
 
   const boot = async () => {
     ctx = new Context()
-    await ctx.plugin(Timers)
-    await ctx.plugin(ConfigService)
-    await ctx.plugin(BotsService)
-    await ctx.plugin(PluginService, { file: path.join(outside, 'data/plugins.json'), roots: [pluginRoot], builtins: selected })
+    await ctx.use(Timers)
+    await ctx.use(ConfigService)
+    await ctx.use(BotsService)
+    await ctx.use(PluginService, { file: path.join(outside, 'data/plugins.json'), roots: [pluginRoot], builtins: selected })
     const deadline = Date.now() + 15_000
     while (ctx.plugins.list().some(item => item.state !== 'active') || !ctx.get('webuiServer')?.port || !ctx.get('commands')) {
       assert(Date.now() < deadline, JSON.stringify({ plugins: ctx.plugins.list(), webui: ctx.config.get().webui }))

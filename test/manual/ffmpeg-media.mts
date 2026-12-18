@@ -28,7 +28,7 @@ try {
   installFFmpegBridge(app)
   assert.throws(() => getFFmpegAddon(), /@luckylillia-dev\/plugin-ffmpeg/)
   const plugin = await import(pathToFileURL(path.join(pluginDirectory, 'lib/index.js')).href)
-  const provider = app.plugin(plugin.default ?? plugin)
+  const provider = app.use(plugin.default ?? plugin)
   await provider
   await new Promise(resolve => setTimeout(resolve, 0))
   const { encodeSilk, decodeSilk } = await import('../../src/common/utils/audio.ts')
@@ -94,7 +94,7 @@ try {
   await assert.rejects(() => decodeSilk(ctx, encoded.path, 'mp3'), /@luckylillia-dev\/plugin-ffmpeg/)
   await assert.rejects(() => getVideoInfo(video), /@luckylillia-dev\/plugin-ffmpeg/)
   assert.deepEqual(await readFile(await createThumb(ctx, video)), defaultVideoThumb)
-  await app.plugin(plugin.default ?? plugin)
+  await app.use(plugin.default ?? plugin)
   await new Promise(resolve => setTimeout(resolve, 0))
   assert.equal((await getVideoInfo(video)).width, 32)
   console.log(JSON.stringify({ passed: true, formats, silkRoundTrip: true, silkInteroperability: true, video: true, fallback: true, noExecutablePath: true, optionalPluginLifecycle: true }))

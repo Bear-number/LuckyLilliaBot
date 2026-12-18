@@ -12,7 +12,7 @@ let dir: string
 beforeEach(async () => {
   dir = mkdtempSync(path.join(os.tmpdir(), 'llbot-qq-names-'))
   ctx = new Context()
-  await ctx.plugin(TimerService)
+  await ctx.use(TimerService)
   // What PluginService gives an entry
   Object.defineProperty(ctx, 'storage', { value: { dir: async () => dir }, configurable: true })
 })

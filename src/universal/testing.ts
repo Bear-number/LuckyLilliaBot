@@ -84,14 +84,14 @@ export async function createTestApp(): Promise<TestAppApi> {
     }),
   })
   // As the bot mounts them: std:timer, and timer for the plugins that still inject it
-  const timers = ctx.plugin(Timers)
+  const timers = ctx.use(Timers)
   await timers
-  await ctx.plugin(HttpService)
-  await ctx.plugin(BotsService)
+  await ctx.use(HttpService)
+  await ctx.use(BotsService)
   const settings: { current: CommandSettings } = { current: {
     ...DEFAULT_SETTINGS, prefixes: [...DEFAULT_SETTINGS.prefixes], owners: [], aliases: [], permissions: [],
   } }
-  await ctx.plugin(CommandService, settings)
+  await ctx.use(CommandService, settings)
   return {
     ctx,
     commands: settings.current,
