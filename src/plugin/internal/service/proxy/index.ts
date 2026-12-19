@@ -122,7 +122,7 @@ export function apply(ctx: Context, config: ProxySettings) {
 
   // Requests naming their own proxyAgent are resolved by @cordisjs/http; registering the extra schemes allows
   // socks5 proxies there too.
-  ctx.std.http.proxy(['socks5', 'socks'], url => agentOf(url.href))
+  ctx.std.http.proxy(['socks5', 'socks', 'socks5h'], url => agentOf(url.href))
 
   ctx.on('http/fetch', (url, init, http, next) => {
     if (http.proxyAgent !== undefined || isLocal(url)) return next()
