@@ -247,7 +247,7 @@ describe('PluginService', () => {
     })
     const plugins = await boot()
     expect(await plugins.enable(byName('gamma').id)).toMatchObject({ state: 'incompatible' })
-    expect(byName('gamma').error).toMatch(/requires @luckylillia-dev\/plugin-sdk \^99\.0\.0, host provides 1\./)
+    expect(byName('gamma').error).toMatch(/请先更新 LLBot 本体.*@luckylillia-dev\/plugin-sdk \^99\.0\.0.*1\./)
   })
 
   it('explains what a pending plugin is waiting for', async () => {

@@ -19,6 +19,7 @@ import { MarketSchema, registriesOf, type MarketSettings } from './settings'
 import { withLocalUpload } from './upload'
 import { matchesOrigin, type PluginOrigin } from './origin'
 import { canFallbackToGitHub, GitHubPackages } from './github'
+import { registerMarketHarnessTools } from './harness'
 import { fetchThrough } from '@/common/utils/http'
 
 export interface InstalledPackage {
@@ -235,7 +236,7 @@ export class Market {
         if (deprecated) info.deprecated = deprecated
         const approved = source.manifest
         const problem = this.builtin(pkg.name) && !newer(entry.version, pkg.version) ? undefined : this.incompatibility(approved)
-        if (problem) info.blocked = problem
+        if (problem) info.blocked = `${approved.version}：${problem}`
         else {
           const main = this.planned(source, pkg.name)
           if (newer(entry.version, pkg.version)) {
@@ -337,7 +338,7 @@ export class Market {
       throw new MarketError(`${name}@${chosen.version} is not newer than installed version ${builtin.version}`, 409)
     }
     const problem = this.incompatibility(chosen)
-    if (problem) throw new MarketError(`${name}@${entry.version} cannot run on this bot: ${problem}`, 409)
+    if (problem) throw new MarketError(`${name}@${entry.version} 无法在当前 LLBot 本体上运行：${problem}`, 409)
     return this.planPlugins(this.planned(source, name), catalog)
   }
 
@@ -385,7 +386,7 @@ export class Market {
           if (this.builtin(name)) throw new MarketError('内置插件只能从插件市场更新，不能用本地包覆盖', 409)
           this.assertManageable(name)
           const problem = this.incompatibility(source.manifest)
-          if (problem) throw new MarketError(`${name}@${version} cannot run on this bot: ${problem}`, 409)
+          if (problem) throw new MarketError(`${name}@${version} 无法在当前 LLBot 本体上运行：${problem}`, 409)
           return await this.installPlan(await this.planPlugins(this.planned(source, name)), report)
         } finally {
           await rm(directory, { recursive: true, force: true })
@@ -576,7 +577,7 @@ export class Market {
       const candidate = source.manifest
       const problem = this.incompatibility(candidate)
       if (problem) {
-        conflict = `${parent} needs ${name}, but its catalog version cannot run on this bot: ${problem}`
+        conflict = `${parent} 依赖的 ${name}@${candidate.version} 无法在当前 LLBot 本体上运行：${problem}`
         return
       }
       const item = this.planned(source, name)
@@ -687,8 +688,7 @@ export class Market {
   private incompatibility(version: PackageManifest): string | undefined {
     const builtinProblem = this.ctx.plugins.checkBuiltinPackage(version.name, version)
     if (builtinProblem) return builtinProblem
-    const problem = sdkIncompatibility(sdkRangeOf(version.peerDependencies), this.ctx.plugins.hostSdk())
-    return problem && `${version.version} ${problem}`
+    return sdkIncompatibility(sdkRangeOf(version.peerDependencies), this.ctx.plugins.hostSdk())
   }
 }
 
@@ -721,6 +721,7 @@ export function apply(ctx: Context, config: MarketSettings) {
   const market = new Market(ctx, registry, root, new Catalog(registry, config.catalog),
     new GitHubPackages(config.githubMirrors, (url, init) => fetchThrough(ctx.std.http, url, init)))
   market.cleanup().catch(e => ctx.logger('market').warn(e))
+  registerMarketHarnessTools(ctx, market)
   ctx.inject(['webuiServer'], (ctx) => {
     ctx.webuiServer.route('/api/market', new Hono().route('/api/market', createMarketRoutes(ctx, market)))
   })

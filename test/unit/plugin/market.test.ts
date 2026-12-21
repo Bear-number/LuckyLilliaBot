@@ -898,7 +898,7 @@ describe('the market', () => {
       publishPlugin('@example/future', {}, '1.0.0')
       publishPlugin('@example/future', {}, '2.0.0', { peerDependencies: { '@luckylillia-dev/plugin-sdk': '>=999.0.0' } })
       // No falling back to an older npm release the catalog does not list
-      await expect(market.ensureRequested('@example/future')).rejects.toThrow('cannot run on this bot')
+      await expect(market.ensureRequested('@example/future')).rejects.toThrow('无法在当前 LLBot 本体上运行')
       expect(existsSync(path.join(pluginRoot, '@example/future'))).toBe(false)
       publishPlugin('@example/provider', {}, '1.0.0')
       await startRequestedPlugins(ctx, ['@example/provider'], market)

@@ -70,9 +70,10 @@ describe('sdkIncompatibility', () => {
 
   it('checks the range against the host SDK', () => {
     expect(sdkIncompatibility('^1.0.0', '1.4.2')).toBeUndefined()
-    expect(sdkIncompatibility('^2.0.0', '1.4.2')).toMatch(/host provides 1\.4\.2/)
-    expect(sdkIncompatibility('^1.0.0', undefined)).toMatch(/ships none/)
-    expect(sdkIncompatibility('not a range', '1.0.0')).toMatch(/invalid/)
+    expect(sdkIncompatibility('^2.0.0', '1.4.2')).toMatch(/请先更新 LLBot 本体.*1\.4\.2/)
+    expect(sdkIncompatibility('^1.0.0', '2.0.0')).toMatch(/请更新插件.*2\.0\.0/)
+    expect(sdkIncompatibility('^1.0.0', undefined)).toMatch(/未内置插件 SDK/)
+    expect(sdkIncompatibility('not a range', '1.0.0')).toMatch(/版本范围无效/)
   })
 })
 

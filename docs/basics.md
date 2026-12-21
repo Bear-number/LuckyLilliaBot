@@ -79,6 +79,8 @@ export function watchFile(ctx: Context, filename: string) {
 
 `ctx.interval(task, delay)`、`ctx.timeout(task, delay)`、`ctx.throttle()` 和 `ctx.debounce()` 由 `std:timer` 服务提供，会随插件自动清理；使用时在 `inject` 中声明 `std:timer`。
 
+> 新插件请统一使用 `std:http` 与 `std:timer`。宿主当前保留旧服务名 `http` / `timer` 的运行时兼容层（仅用于让既有插件平稳运行，启动时会输出弃用告警），计划在后续大版本移除。
+
 **后端不要依赖 `apply` 的返回值做清理。** cordis 会对可构造函数采用构造调用，函数声明形式的 `apply` 返回值不会作为 disposer 执行。普通插件用 `ctx.effect`，`Service` 子类可在 `[Service.init]` 返回清理函数（前端 `WebUIPlugin` 支持直接返回 cleanup）。
 
 停用、改配置和热重载都会重复触发挂载，不要把单次挂载的 `Context`、`Bot` 或连接缓存在无法清理的模块级单例中。

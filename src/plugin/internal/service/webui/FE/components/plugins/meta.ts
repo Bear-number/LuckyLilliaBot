@@ -110,7 +110,10 @@ export const SERVICE_LABEL: Record<string, string> = {
   commands: '指令',
   database: '数据库',
   timer: '定时器',
+  'std:timer': '定时器',
   http: '网络请求',
+  'std:http': '网络请求',
+  tools: 'AI 工具',
   logs: '日志',
   webuiServer: 'WebUI',
 }

@@ -45,7 +45,7 @@ function getModuleDependencies(moduleName: string, basePath = path.join(import.m
 
 // Plugins import these at runtime and must get the very objects the host uses (a second cordis
 // means services, symbols and events no longer line up), so the host loads them from node_modules too.
-const pluginShared = ['cordis', 'cosmokit', 'schemastery', '@standard-schema/spec', '@satorijs/element', '@satorijs/protocol']
+const pluginShared = ['cordis', '@cordisjs/http', '@cordisjs/timer', 'cosmokit', 'schemastery', '@standard-schema/spec', '@satorijs/element', '@satorijs/protocol']
 
 const external = [...new Set([
   'ws',

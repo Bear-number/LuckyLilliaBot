@@ -31,6 +31,7 @@ import PluginService from '../plugin/host'
 import BotsService from '../universal/bots'
 import Http from '@cordisjs/http'
 import { builtinPlugins } from '../plugin/internal'
+import { registerLegacyStdAliases } from '@/common/utils/http'
 import { installFFmpegBridge } from '@/common/utils/ffmpeg'
 import * as CoreUpdate from './coreUpdate'
 
@@ -120,6 +121,7 @@ async function onLoad() {
   // before mounting it; startup --plugin actions must wait for its scan and shared-directory registration.
   await ctx.use(TimerService)
   await ctx.use(Http)
+  await registerLegacyStdAliases(ctx)
   ctx.use(ConfigService)
   ctx.use(BotsService)
   // Builtins and optional npm protocol/adapter packages share the same entry lifecycle.

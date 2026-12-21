@@ -124,7 +124,48 @@ export function apply(ctx: Context, config: ProxySettings) {
   // socks5 proxies there too.
   ctx.std.http.proxy(['socks5', 'socks', 'socks5h'], url => agentOf(url.href))
 
-  ctx.on('http/fetch', (url, init, http, next) => {
+  const toHttpUrl = (raw: URL | string): URL => {
+    const parsed = raw instanceof URL ? new URL(raw.href) : new URL(String(raw))
+    if (parsed.protocol === 'wss:') parsed.protocol = 'https:'
+    else if (parsed.protocol === 'ws:') parsed.protocol = 'http:'
+    return parsed
+  }
+
+  ctx.on('http/proxy' as never, ((url: URL | string, out?: { url?: string }, http?: { proxyAgent?: string }) => {
+    const httpUrl = toHttpUrl(url)
+    const raw = http?.proxyAgent !== undefined ? http.proxyAgent : (isLocal(httpUrl) ? '' : config.proxyAgent)
+    const addr = addressOf(raw)
+    if (out && typeof out === 'object') out.url = addr
+    return addr
+  }) as never)
+
+  ctx.on('http/fetch-init' as never, ((url: URL | string, init: { dispatcher?: unknown }, http?: { proxyAgent?: string }) => {
+    const httpUrl = toHttpUrl(url)
+    if (http?.proxyAgent !== undefined || isLocal(httpUrl)) return
+    const addr = addressOf(config.proxyAgent)
+    if (addr) init.dispatcher = agentOf(addr)
+  }) as never)
+
+  ctx.on('http/websocket' as never, ((url: URL, init: { dispatcher?: unknown }, http: { proxyAgent?: string }, next: () => WebSocket) => {
+    const httpUrl = toHttpUrl(url)
+    if (http?.proxyAgent === undefined && !isLocal(httpUrl)) {
+      const addr = addressOf(config.proxyAgent)
+      if (addr) init.dispatcher = agentOf(addr)
+    }
+    return next()
+  }) as never)
+
+  ctx.on('http/fetch', async (url, init, http, next) => {
+    if (init.body instanceof FormData) {
+      const headers = init.headers instanceof Headers ? init.headers : new Headers(init.headers as HeadersInit | undefined)
+      if (!headers.has('content-type')) {
+        const encoded = new Response(init.body)
+        const ct = encoded.headers.get('content-type')
+        if (ct) headers.set('content-type', ct)
+        init.headers = headers
+        init.body = await encoded.arrayBuffer()
+      }
+    }
     if (http.proxyAgent !== undefined || isLocal(url)) return next()
     const address = addressOf(config.proxyAgent)
     if (!address) return next()

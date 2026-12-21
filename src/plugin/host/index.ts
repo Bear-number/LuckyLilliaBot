@@ -287,6 +287,7 @@ class PluginService extends Service {
   private store: PluginStore
   private data: PluginsFile = { version: 1, entries: [] }
   private packages = new Map<string, PluginPackage>()
+  private warnedLegacyServices = new Set<string>()
   private modules = new Map<string, LoadedModule>()
   // Never reset: a repeated ?v= would be served from the ESM cache.
   private epochs = new Map<string, number>()
@@ -1258,12 +1259,30 @@ class PluginService extends Service {
       if (this.builtins.has(rt.entry.name)) {
         this.builtinBranches.set(fiber, { name: rt.entry.name, standby: false })
         this.observeBuiltinFailure(fiber)
+      } else {
+        this.warnLegacyServices(rt, plugin)
       }
     } catch (e) {
       rt.error = errorText(e)
     }
     this.changed(rt.entry.id)
     return rt.fiber
+  }
+
+  private warnLegacyServices(rt: Runtime, plugin: Component) {
+    if (this.warnedLegacyServices.has(rt.entry.name)) return
+    const declared = new Set([
+      ...normalizeService(this.packages.get(rt.entry.name)?.manifest?.service).required,
+      ...Object.keys(Inject.resolve(plugin.inject)),
+    ])
+    const legacy: string[] = []
+    if (declared.has('http')) legacy.push('http -> std:http')
+    if (declared.has('timer')) legacy.push('timer -> std:timer')
+    if (!legacy.length) return
+    this.warnedLegacyServices.add(rt.entry.name)
+    this.ctx.logger.warn(
+      `插件 ${rt.entry.name} 使用了已弃用的服务名（${legacy.join('、')}），当前由兼容层托管，将在未来大版本移除，请迁移到 std:* 服务`,
+    )
   }
 
   private mountBuiltinStandby(builtin: BuiltinPlugin) {

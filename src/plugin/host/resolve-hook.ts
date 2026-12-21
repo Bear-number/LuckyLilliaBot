@@ -8,6 +8,8 @@ import { builtinRuntimeModule } from './builtin-runtime'
 export const SHARED_SPECIFIERS = [
   '@luckylillia-dev/plugin-sdk',
   'cordis',
+  '@cordisjs/http',
+  '@cordisjs/timer',
   'cosmokit',
   'schemastery',
   '@standard-schema/spec',

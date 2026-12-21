@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { satisfies } from 'compare-versions'
-import { satisfies as satisfiesRange, validRange } from 'semver'
+import { gtr, ltr, satisfies as satisfiesRange, validRange } from 'semver'
 import type { LLBotManifest, PluginCategory } from '@luckylillia-dev/plugin-sdk'
 import { inspectPackageLocation, type PackageLocation } from './package-location'
 import { currentPackageName, previousPackageName, withCurrentNames } from './renamed'
@@ -328,13 +328,18 @@ function pickExport(exports: unknown): string | undefined {
 /** A plugin that declares no SDK range does not import the SDK, so any host version will do. */
 export function sdkIncompatibility(range: string | undefined, sdkVersion: string | undefined): string | undefined {
   if (!range) return
-  if (!sdkVersion) return `requires ${SDK_PACKAGE} ${range}, but the host ships none`
+  if (!sdkVersion) return `当前 LLBot 本体未内置插件 SDK（需要 ${SDK_PACKAGE} ${range}），请更新 LLBot 本体`
   try {
     if (satisfies(sdkVersion, range)) return
   } catch {
-    return `invalid ${SDK_PACKAGE} range ${JSON.stringify(range)}`
+    return `插件声明的 ${SDK_PACKAGE} 版本范围无效：${JSON.stringify(range)}`
   }
-  return `requires ${SDK_PACKAGE} ${range}, host provides ${sdkVersion}`
+  const detail = `插件需要 ${SDK_PACKAGE} ${range}，当前本体内置 ${sdkVersion}`
+  if (validRange(range)) {
+    if (ltr(sdkVersion, range)) return `当前 LLBot 本体版本过低，请先更新 LLBot 本体（${detail}）`
+    if (gtr(sdkVersion, range)) return `该插件暂不支持当前 LLBot 本体版本，请更新插件（${detail}）`
+  }
+  return `与当前 LLBot 本体版本不兼容，请检查 LLBot 本体或插件版本（${detail}）`
 }
 
 async function childDirs(dir: string): Promise<string[]> {
