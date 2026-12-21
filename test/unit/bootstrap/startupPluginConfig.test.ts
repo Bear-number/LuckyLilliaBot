@@ -206,4 +206,32 @@ describe('applying --plugin-config during startup', () => {
     const status = ctx.plugins.list().find(item => item.name === 'builtin:satori')
     expect(status?.disabled).toBe(true)
   })
+
+  it('does not trigger auto-update recovery when --plugin-config fails validation', async () => {
+    const root = path.join(dir, 'plugins')
+    const pkgName = '@example/cfg-check'
+    writePackage(root, pkgName, `
+      import Schema from 'schemastery'
+      export const Config = Schema.object({ port: Schema.natural().default(3000) })
+      export function apply() {}
+    `)
+
+    ctx = new Context()
+    await ctx.use(TimerService)
+    await ctx.use(PluginService, {
+      file: path.join(dir, 'plugins.json'),
+      dataDir: path.join(dir, 'plugin-data'),
+      roots: [root],
+      trust: true,
+    })
+
+    const installer = {
+      ensureRequested: vi.fn(async () => ({ names: [pkgName], installed: [] })),
+      updateRequested: vi.fn(async () => undefined),
+    }
+
+    const configs = startupPluginConfigs(['--plugin-config', `${pkgName}:badField=123`])
+    await expect(startRequestedPlugins(ctx, [pkgName], installer, configs)).rejects.toThrow(/badField/)
+    expect(installer.updateRequested).not.toHaveBeenCalled()
+  })
 })

@@ -22,7 +22,7 @@ import {
   matches, PackageVersion, Packument, parseSpec, pickVersion, Registries, Registry, verify,
 } from '@/plugin/internal/tool/market/registry'
 import { extractPackage, readTar, readTarStream } from '@/plugin/internal/tool/market/tar'
-import { startRequestedPlugins } from '@/main/startupPlugins'
+import { startupPluginConfigs, startRequestedPlugins } from '@/main/startupPlugins'
 
 declare global {
   var __marketTest: string[]
@@ -945,6 +945,129 @@ describe('the market', () => {
       }
       await expect(readonlyMarket.ensureRequested('@example/absent')).rejects.toThrow('只读')
       expect(registry.requests).toEqual([])
+    })
+
+    it('auto-updates a failing already-installed managed plugin once from the market and applies CLI config', async () => {
+      publishPlugin('@example/legacy', {}, '1.0.0', {
+        files: { 'index.js': "throw new SyntaxError(\"The requested module 'cordis' does not provide an export named 'defaultFormatters'\")\nexport function apply() {}" },
+      })
+      await market.ensureRequested('@example/legacy')
+      expect(installedVersion('@example/legacy')).toBe('1.0.0')
+
+      // Newer compatible catalog release fixes the import and adds a dependency + schema
+      publishPlugin('@example/helper', {}, '1.0.0')
+      publishPlugin('@example/legacy', { '@example/helper': '^1.0.0' }, '1.1.0', {
+        files: {
+          'index.js': `
+            import Schema from 'schemastery'
+            export const Config = Schema.object({ token: Schema.string().default('') })
+            export function apply(_ctx, config) { globalThis.__marketTest.push('legacy:' + config.token) }
+          `,
+        },
+      })
+
+      const configs = startupPluginConfigs(['--plugin-config', '@example/legacy:token=recovered'])
+      await startRequestedPlugins(ctx, ['@example/legacy'], market, configs)
+
+      expect(installedVersion('@example/legacy')).toBe('1.1.0')
+      expect(installedVersion('@example/helper')).toBe('1.0.0')
+      expect(ctx.plugins.list().find(entry => entry.name === '@example/legacy')).toMatchObject({ state: 'active', trusted: true, disabled: false })
+      expect(ctx.plugins.list().find(entry => entry.name === '@example/helper')).toMatchObject({ state: 'active', trusted: true, disabled: false })
+      expect(globalThis.__marketTest).toContain('legacy:recovered')
+    })
+
+    it('recovers a previously enabled plugin that already failed to load during PluginService boot', async () => {
+      publishPlugin('@example/pre-enabled', {}, '1.0.0', {
+        files: { 'index.js': "throw new SyntaxError(\"The requested module 'cordis' does not provide an export named 'defaultFormatters'\")\nexport function apply() {}" },
+      })
+      await market.ensureRequested('@example/pre-enabled')
+      const entry = ctx.plugins.list().find(item => item.name === '@example/pre-enabled')!
+      // Simulate the pre-upgrade state: entry was enabled & trusted before boot, so load() already failed and cached the error
+      const failed = await ctx.plugins.enable(entry.id, { trust: true })
+      expect(failed.state).toBe('failed')
+
+      publishPlugin('@example/pre-enabled', {}, '1.1.0', {
+        files: { 'index.js': "export function apply() { globalThis.__marketTest.push('pre-enabled:1.1.0') }" },
+      })
+
+      await startRequestedPlugins(ctx, ['@example/pre-enabled'], market)
+      expect(installedVersion('@example/pre-enabled')).toBe('1.1.0')
+      expect(ctx.plugins.get(entry.id)).toMatchObject({ state: 'active', trusted: true, disabled: false })
+      expect(globalThis.__marketTest).toContain('pre-enabled:1.1.0')
+    })
+
+    it('auto-updates an incompatible already-installed managed plugin when a compatible catalog version exists', async () => {
+      const legacyDir = path.join(pluginRoot, '@example', 'sdk-old')
+      mkdirSync(legacyDir, { recursive: true })
+      writeFileSync(path.join(legacyDir, 'package.json'), JSON.stringify({
+        name: '@example/sdk-old',
+        version: '1.0.0',
+        type: 'module',
+        main: 'index.js',
+        peerDependencies: { '@luckylillia-dev/plugin-sdk': '<0.1.0' },
+        llbot: { title: 'sdk-old' },
+      }))
+      writeFileSync(path.join(legacyDir, 'index.js'), 'export function apply() {}')
+      await ctx.plugins.scan()
+
+      publishPlugin('@example/sdk-old', {}, '2.0.0')
+      await startRequestedPlugins(ctx, ['@example/sdk-old'], market)
+
+      expect(installedVersion('@example/sdk-old')).toBe('2.0.0')
+      expect(ctx.plugins.list().find(entry => entry.name === '@example/sdk-old')).toMatchObject({ state: 'active', trusted: true, disabled: false })
+    })
+
+    it('surfaces the original failure when no newer catalog version exists or the market is unreachable', async () => {
+      publishPlugin('@example/stuck', {}, '1.0.0', {
+        files: { 'index.js': "export function apply() { throw new Error('original boom') }" },
+      })
+      await market.ensureRequested('@example/stuck')
+
+      // Same catalog version: no update applies, original error surfaces
+      await expect(startRequestedPlugins(ctx, ['@example/stuck'], market)).rejects.toThrow('original boom')
+      expect(installedVersion('@example/stuck')).toBe('1.0.0')
+
+      // Market offline: update check fails, original error still surfaces
+      registry.failCatalog()
+      await expect(startRequestedPlugins(ctx, ['@example/stuck'], market)).rejects.toThrow('original boom')
+      expect(installedVersion('@example/stuck')).toBe('1.0.0')
+    })
+
+    it('stops after a single update attempt when the newer catalog version also fails', async () => {
+      publishPlugin('@example/still-broken', {}, '1.0.0', {
+        files: { 'index.js': "export function apply() { throw new Error('v1 boom') }" },
+      })
+      await market.ensureRequested('@example/still-broken')
+      publishPlugin('@example/still-broken', {}, '2.0.0', {
+        files: { 'index.js': "export function apply() { throw new Error('v2 boom') }" },
+      })
+
+      const spy = vi.spyOn(market, 'updateRequested')
+      await expect(startRequestedPlugins(ctx, ['@example/still-broken'], market)).rejects.toThrow('v2 boom')
+      expect(spy).toHaveBeenCalledTimes(1)
+      expect(installedVersion('@example/still-broken')).toBe('2.0.0')
+    })
+
+    it('does not overwrite an unmanaged local plugin outside the market root when it fails', async () => {
+      const localRoot = path.join(path.dirname(pluginRoot), 'startup-unmanaged')
+      const localPkg = path.join(localRoot, '@example', 'local-dev')
+      mkdirSync(localPkg, { recursive: true })
+      writeFileSync(path.join(localPkg, 'package.json'), JSON.stringify({
+        name: '@example/local-dev',
+        version: '1.0.0',
+        type: 'module',
+        main: 'index.js',
+        llbot: { title: 'local-dev' },
+      }))
+      writeFileSync(path.join(localPkg, 'index.js'), "export function apply() { throw new Error('local dev error') }")
+
+      publishPlugin('@example/local-dev', {}, '2.0.0')
+      const peer = await peerInstance('startup-unmanaged-instance', { roots: [pluginRoot, localRoot] })
+      registry.requests.length = 0
+
+      await expect(startRequestedPlugins(peer.ctx, ['@example/local-dev'], peer.market)).rejects.toThrow('local dev error')
+      expect(registry.requests).toEqual([])
+      expect(JSON.parse(readFileSync(path.join(localPkg, 'package.json'), 'utf8')).version).toBe('1.0.0')
     })
   })
 

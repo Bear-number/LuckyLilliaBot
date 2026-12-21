@@ -67,6 +67,9 @@ export default defineConfig({
   build: {
     sourcemap: true,
     minify: false,
+    // Build as a Node.js server bundle so Vite does not wrap dynamic import() in the browser
+    // preload-helper (whose error handler calls window.dispatchEvent and masks plugin import errors).
+    ssr: true,
     outDir: 'dist',
     target: 'node22',
     rolldownOptions: {
@@ -94,6 +97,11 @@ export default defineConfig({
         }),
       ],
     },
+  },
+  ssr: {
+    // Bundle everything except the explicit external list in rolldownOptions.external
+    noExternal: true,
+    external: [...external, '@luckylillia-dev/plugin-sdk'],
   },
   resolve: {
     alias: {

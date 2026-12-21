@@ -324,9 +324,9 @@ export class Market {
    * What installing a plugin from the market writes: the version the catalog lists, and the plugins it needs at
    * the versions the catalog lists for them. The WebUI and startup requests both install this.
    */
-  private async catalogPlan(name: string, version?: string): Promise<PlannedPlugin[]> {
+  private async catalogPlan(name: string, version?: string, loadedCatalog?: CatalogSnapshot): Promise<PlannedPlugin[]> {
     // Keep a single catalog snapshot for the requested plugin and its whole dependency graph.
-    const catalog = await this.catalog.load()
+    const catalog = loadedCatalog ?? await this.catalog.load()
     const entry = this.assertListed(catalog, name)
     if (version !== undefined && version !== entry.version) {
       throw new MarketError(`${name}@${version} is not the catalog version ${entry.version}; refresh the plugin market`, 409)
@@ -366,6 +366,29 @@ export class Market {
         this.assertManageable(name)
         plan = await this.catalogPlan(name)
       }
+      const installed: InstallOutcome[] = []
+      for (const item of plan) if (item.source) installed.push(await this.installPackage(item.source))
+      return { names: plan.map(item => item.name), installed }
+    })
+  }
+
+  /**
+   * Recovery for `--plugin`: when an already-installed managed package fails to load or start, install a newer
+   * compatible catalog version (and its missing dependencies) so upgrades across breaking host changes can self-heal.
+   * Returns `undefined` when no managed newer version applies.
+   */
+  updateRequested(name: string): Promise<{ names: string[]; installed: InstallOutcome[] } | undefined> {
+    if (!isPackageName(name)) return Promise.reject(new MarketError('启动插件参数必须是 npm 包名'))
+    if (!this.ctx.plugins.packageRootWritable(this.installer.root)) return Promise.resolve(undefined)
+    return this.serial(async () => {
+      const canonical = currentPackageName(name)
+      if (this.builtin(canonical)) return undefined
+      const existing = this.ctx.plugins.packageList().find(pkg => pkg.name === canonical)
+      if (!existing || !this.manages(existing.name, existing.root)) return undefined
+      const catalog = await this.catalog.load()
+      const entry = catalog.get(canonical)
+      if (!entry || !newer(entry.version, existing.version)) return undefined
+      const plan = await this.catalogPlan(entry.name, entry.version, catalog)
       const installed: InstallOutcome[] = []
       for (const item of plan) if (item.source) installed.push(await this.installPackage(item.source))
       return { names: plan.map(item => item.name), installed }

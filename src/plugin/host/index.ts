@@ -1370,9 +1370,11 @@ class PluginService extends Service {
       this.changed()
       return { status: 'reloaded' }
     }
-    // ?v= re-imports the package's ES modules; CommonJS ones (dependencies, mostly) sit in require.cache by path
+    // ?v= re-imports the package's ES modules; CommonJS ones (dependencies, mostly) sit in require.cache by path.
+    // Keep entries with `loaded === false`: a prior ESM link failure leaves a cached CJS ModuleWrap pointing at
+    // that require.cache slot, and deleting it makes Node's loadCJSModuleWithModuleLoad throw ERR_INTERNAL_ASSERTION.
     for (const file of Object.keys(requireCache)) {
-      if (isInside(pkg.root, file)) delete requireCache[file]
+      if (isInside(pkg.root, file) && requireCache[file]?.loaded) delete requireCache[file]
     }
     const mod = await this.load(pkg, true)
     if (!mod.plugin) {

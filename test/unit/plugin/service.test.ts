@@ -428,6 +428,33 @@ describe('PluginService log sources', () => {
     // Already captured records do not depend on the entry remaining installed.
     expect(records[0].source).toEqual(expected)
   })
+
+  it('keeps unloaded require.cache slots during reload so Node ESM CJS wrappers do not trip ERR_INTERNAL_ASSERTION', async () => {
+    const name = 'luckylillia-plugin-cjs-link-recovery'
+    const dir = path.join(pluginRoot, name)
+    writePlugin(pluginRoot, name, {
+      'helper.cjs': `module.exports = { tag: 'v1' }\n`,
+      'index.js': `export function apply() {}\n`,
+    })
+    const plugins = await boot()
+    const { id } = byName(name)
+    await plugins.enable(id)
+
+    const { createRequire } = await import('node:module')
+    const cache = createRequire(import.meta.url).cache
+    const unloadedFile = path.join(dir, 'unloaded.cjs')
+    const loadedFile = path.join(dir, 'loaded.cjs')
+    cache[unloadedFile] = { id: unloadedFile, filename: unloadedFile, loaded: false } as NodeJS.Module
+    cache[loadedFile] = { id: loadedFile, filename: loadedFile, loaded: true } as NodeJS.Module
+    try {
+      expect(await plugins.reload(id)).toEqual({ status: 'reloaded' })
+      expect(cache[unloadedFile]).toBeDefined()
+      expect(cache[loadedFile]).toBeUndefined()
+    } finally {
+      delete cache[unloadedFile]
+      delete cache[loadedFile]
+    }
+  })
 })
 
 class Gate extends Service {
