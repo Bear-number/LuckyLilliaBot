@@ -197,4 +197,44 @@ describe('BotDirectoryService', () => {
       { id: '777', name: 'Charlie', remark: undefined, avatar: undefined, platform: 'telegram', botSid: 'telegram:tg1', source: 'seen' },
     ])
   })
+
+  it('backfills missing guild and user names via getGuild/getUser with failure cooldown', async () => {
+    const ctx = new Context()
+    contexts.push(ctx)
+    await ctx.use(BotsService)
+    await ctx.use(BotDirectoryService)
+
+    const getGuild = vi.fn(async (id: string) => {
+      if (id === 'GRP_OK') return { id, name: '查到的群名' }
+      throw new Error('403 no permission')
+    })
+    const bot = makeBot({ platform: 'qq', selfId: 'APP01', getGuild })
+    ctx.bots.register(bot)
+
+    await ctx.bots.dispatch(bot, makeEvent({
+      platform: 'qq',
+      self_id: 'APP01',
+      guild: { id: 'GRP_OK' },
+      channel: { id: 'GRP_OK', type: 0 },
+    }))
+    await ctx.bots.dispatch(bot, makeEvent({
+      platform: 'qq',
+      self_id: 'APP01',
+      guild: { id: 'GRP_DENIED' },
+      channel: { id: 'GRP_DENIED', type: 0 },
+    }))
+
+    const first = await ctx.botDirectory.list('guild')
+    expect(first.items.find(item => item.id === 'GRP_OK')?.name).toBe('查到的群名')
+    expect(first.items.find(item => item.id === 'GRP_DENIED')?.name).toBeUndefined()
+
+    const callsAfterFirst = getGuild.mock.calls.length
+    // Second list should not re-query either the resolved guild or the failed guild during cooldown
+    await ctx.botDirectory.list('guild')
+    expect(getGuild).toHaveBeenCalledTimes(callsAfterFirst)
+
+    // Explicit refresh retries the failed guild once
+    await ctx.botDirectory.list('guild', { refresh: true })
+    expect(getGuild).toHaveBeenCalledTimes(callsAfterFirst + 1)
+  })
 })

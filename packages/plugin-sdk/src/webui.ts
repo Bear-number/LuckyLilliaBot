@@ -661,6 +661,17 @@ export declare function useBotTargets(
   refresh(): Promise<void>
 }
 
+export interface ScopeEditorProps {
+  value: PluginEntryScope | undefined
+  onChange(scope: PluginEntryScope | undefined): void
+}
+
+/** The host's plugin scope (filter) editor: platforms, accounts, searchable guild/user filters, DMs, and AND/OR rule groups. */
+export declare const ScopeEditor: WebUIComponent<ScopeEditorProps>
+
+/** Drops empty or pass-through clauses from a draft scope; returns undefined when nothing remains. */
+export declare function cleanScope(scope: PluginEntryScope | undefined): PluginEntryScope | undefined
+
 /** Every plugin entry the WebUI lists, kept current; null until the list loads. */
 export declare function usePlugins(): PluginEntryStatus[] | null
 

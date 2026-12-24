@@ -1,8 +1,8 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ExternalLink, Loader2, Save } from 'lucide-react'
 import type {
-  BotInfo, BotTargetKind, DurationInputProps, PageView, PathInputProps, PluginConfigState, PluginEntryStatus, SchemaFormProps,
-  SchemaSettingsProps, SelectInputProps, SlotMap, SlotProps, StatusNoticeProps, TargetInputProps, TargetMultiInputProps,
+  BotInfo, BotTargetKind, DurationInputProps, PageView, PathInputProps, PluginConfigState, PluginEntryScope, PluginEntryStatus, SchemaFormProps,
+  SchemaSettingsProps, ScopeEditorProps, SelectInputProps, SlotMap, SlotProps, StatusNoticeProps, TargetInputProps, TargetMultiInputProps,
 } from '@luckylillia-dev/plugin-sdk/webui'
 import { HostSelector } from '../components/common/HostSelector'
 import { PathPicker } from '../components/common/PathPicker'
@@ -12,6 +12,7 @@ import { TargetInput as TargetInputControl, TargetMultiInput as TargetMultiInput
 import { showToast } from '../components/common/Toast'
 import { iconByName, pluginDescription, pluginTitle } from '../components/plugins/meta'
 import PluginIcon from '../components/plugins/PluginIcon'
+import ScopeEditorControl, { cleanScope as cleanScopeValue } from '../components/plugins/ScopeEditor'
 import { hydrate, SchemaNode } from '../components/plugins/schema/model'
 import { SecretClearContext } from '../components/plugins/schema/inputs'
 import { SchemaField } from '../components/plugins/schema/SchemaField'
@@ -230,6 +231,12 @@ export function useBotTargets(
   options?: { platforms?: readonly string[]; bots?: readonly string[]; enabled?: boolean },
 ) {
   return useBotTargetsStore(kind, options)
+}
+
+export const ScopeEditor: React.FC<ScopeEditorProps> = ScopeEditorControl
+
+export function cleanScope(scope: PluginEntryScope | undefined): PluginEntryScope | undefined {
+  return cleanScopeValue(scope)
 }
 
 export function usePlugins(): PluginEntryStatus[] | null {

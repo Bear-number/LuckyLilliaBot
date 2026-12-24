@@ -69,6 +69,9 @@ interface CacheEntry {
 
 const DEFAULT_CACHE_TTL = 120_000
 const DEFAULT_FETCH_TIMEOUT = 4_000
+const DEFAULT_LOOKUP_TIMEOUT = 2_500
+const DEFAULT_LOOKUP_COOLDOWN = 10 * 60_000
+const DEFAULT_MAX_ENRICH_PER_LIST = 10
 const DEFAULT_MAX_PAGES = 10
 const DEFAULT_MAX_ITEMS_PER_BOT = 1_000
 const DEFAULT_MAX_SEEN_GUILDS = 500
@@ -167,6 +170,8 @@ class BotDirectoryService extends Service {
   private readonly seenUsers = new Map<string, SeenRecord>()
   private readonly apiCache = new Map<string, CacheEntry>()
   private readonly inFlight = new Map<string, Promise<BotTargetItem[]>>()
+  private readonly lookupCooldown = new Map<string, number>()
+  private readonly lookupInFlight = new Map<string, Promise<void>>()
   private readonly file?: string
   private readonly cacheTtl: number
   private readonly fetchTimeout: number
@@ -224,6 +229,9 @@ class BotDirectoryService extends Service {
         this.recordSeen(this.seenGuilds, this.maxSeenGuilds, {
           id: guildId, name, avatar, platform, botSid, seenAt: now,
         })
+        if (!name && !this.seenGuilds.get(`${platform}:${guildId}`)?.name) {
+          void this.enrichOne('guild', session.bot, platform, botSid, guildId, false)
+        }
       }
     }
 
@@ -237,6 +245,9 @@ class BotDirectoryService extends Service {
       this.recordSeen(this.seenUsers, this.maxSeenUsers, {
         id: userId, name, remark, avatar, platform, botSid, seenAt: now,
       })
+      if (!name && !this.seenUsers.get(`${platform}:${userId}`)?.name) {
+        void this.enrichOne('user', session.bot, platform, botSid, userId, false)
+      }
     }
   }
 
@@ -311,6 +322,32 @@ class BotDirectoryService extends Service {
       })
     }
 
+    // Backfill names for unnamed targets when their online bot implements getGuild/getUser
+    // (e.g. QQ official group events omit group_name, which GET /v2/groups/{id}/info can supply).
+    const onlineBySid = new Map(eligibleBots.map(bot => [canonicalSid(bot), bot]))
+    const toEnrich: Array<{ item: BotTargetItem; bot: Bot }> = []
+    for (const item of merged.values()) {
+      if (item.name) continue
+      const bot = onlineBySid.get(item.botSid)
+      if (!bot) continue
+      toEnrich.push({ item, bot })
+      if (toEnrich.length >= DEFAULT_MAX_ENRICH_PER_LIST) break
+    }
+    if (toEnrich.length) {
+      await Promise.all(toEnrich.map(async ({ item, bot }) => {
+        await this.enrichOne(kind, bot, item.platform, item.botSid, item.id, !!query.refresh)
+        const updated = seenMap.get(`${item.platform}:${item.id}`)
+        if (updated?.name) {
+          upsert({
+            ...item,
+            name: updated.name,
+            remark: item.remark ?? updated.remark,
+            avatar: item.avatar ?? updated.avatar,
+          })
+        }
+      }))
+    }
+
     let items = [...merged.values()]
     const keyword = cleanString(query.q)?.toLowerCase()
     if (keyword) {
@@ -373,6 +410,57 @@ class BotDirectoryService extends Service {
     } catch {
       return { items: cached?.items ?? [], failed: true }
     }
+  }
+
+  private async enrichOne(
+    kind: BotTargetKind,
+    bot: Bot,
+    platform: string,
+    botSid: string,
+    id: string,
+    force: boolean,
+  ): Promise<void> {
+    const fetcher = kind === 'guild' ? bot.getGuild : bot.getUser
+    if (typeof fetcher !== 'function' || bot.status !== Status.ONLINE) return
+
+    const key = `${kind}:${platform}:${id}`
+    const cooldownUntil = this.lookupCooldown.get(key)
+    if (!force && cooldownUntil && Date.now() < cooldownUntil) return
+
+    let pending = this.lookupInFlight.get(key)
+    if (!pending) {
+      pending = (async () => {
+        try {
+          const info = await withTimeout(fetcher.call(bot, id), Math.min(this.fetchTimeout, DEFAULT_LOOKUP_TIMEOUT))
+          const name = cleanString(info?.name) ?? cleanString(info?.nick)
+          const avatar = cleanString(info?.avatar)
+          if (name && name !== id) {
+            const store = kind === 'guild' ? this.seenGuilds : this.seenUsers
+            const limit = kind === 'guild' ? this.maxSeenGuilds : this.maxSeenUsers
+            const existing = store.get(`${platform}:${id}`)
+            this.recordSeen(store, limit, {
+              id,
+              name,
+              remark: existing?.remark,
+              avatar: avatar ?? existing?.avatar,
+              platform,
+              botSid,
+              seenAt: existing?.seenAt ?? Date.now(),
+            })
+            this.lookupCooldown.delete(key)
+          } else {
+            this.lookupCooldown.set(key, Date.now() + DEFAULT_LOOKUP_COOLDOWN)
+          }
+        } catch {
+          this.lookupCooldown.set(key, Date.now() + DEFAULT_LOOKUP_COOLDOWN)
+        }
+      })()
+      this.lookupInFlight.set(key, pending)
+      pending.finally(() => {
+        if (this.lookupInFlight.get(key) === pending) this.lookupInFlight.delete(key)
+      }).catch(() => {})
+    }
+    await pending
   }
 
   private recordSeen(store: Map<string, SeenRecord>, limit: number, incoming: SeenRecord): void {
