@@ -30,3 +30,7 @@ Document: <https://luckylillia.com>
 TG Group: <https://t.me/luckylillia>
 
 QQ Group: [545402644](https://qm.qq.com/q/3k5fzILp7y)
+
+## Notice
+
+**本项目拒绝对接任何盈利/商用行为**
