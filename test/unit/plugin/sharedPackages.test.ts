@@ -5,11 +5,16 @@ import * as fs from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { packageRoot, SharedPackages, withPackageRootLock } from '@/plugin/host/shared-packages'
+import { environmentIdentity, packageRoot, SharedPackages, withPackageRootLock } from '@/plugin/host/shared-packages'
 
 vi.mock('node:fs/promises', async importOriginal => {
   const original = await importOriginal<typeof import('node:fs/promises')>()
-  return { ...original, writeFile: vi.fn(original.writeFile) }
+  return {
+    ...original,
+    readFile: vi.fn(original.readFile),
+    readlink: vi.fn(original.readlink),
+    writeFile: vi.fn(original.writeFile),
+  }
 })
 
 const children: ChildProcess[] = []
@@ -264,5 +269,41 @@ describe('shared plugin package processes', () => {
     await expect(
       local.exclusive(root, () => local.change({ root, name: 'example', kind: 'uninstall' }, async () => {})),
     ).rejects.toThrow(/legacy-container.*host=legacy-host, pid=99.*foreign-legacy\.json/)
+  })
+
+  it('falls back deterministically on Linux chroots missing /proc/self/ns/pid or restricted /proc', async () => {
+    const mockedReadFile = vi.mocked(fs.readFile)
+    const mockedReadlink = vi.mocked(fs.readlink)
+
+    try {
+      // Case 1: Android Debian chroot (Issue #962) where /proc/self/ns/pid does not exist (ENOENT)
+      mockedReadFile.mockImplementation((async (target: any) => {
+        if (target === '/proc/sys/kernel/random/boot_id') return 'boot-1234\n'
+        throw Object.assign(new Error(`unexpected ${String(target)}`), { code: 'ENOENT' })
+      }) as any)
+      mockedReadlink.mockImplementation((async (target: any) => {
+        if (target === '/proc/self/ns/pid') {
+          throw Object.assign(new Error("ENOENT: no such file or directory, readlink '/proc/self/ns/pid'"), { code: 'ENOENT' })
+        }
+        if (target === '/proc/self/ns/net') return 'net:[4026531840]'
+        throw Object.assign(new Error(`unexpected ${String(target)}`), { code: 'ENOENT' })
+      }) as any)
+
+      const id1 = await environmentIdentity('linux')
+      const id2 = await environmentIdentity('linux')
+      expect(id1).toBe('boot-1234:pid-ns:ENOENT:net:[4026531840]')
+      expect(id2).toBe(id1)
+
+      // Case 2: Fully restricted sandbox where boot_id, ns/pid, and ns/net all fail
+      mockedReadFile.mockRejectedValue(Object.assign(new Error('EACCES'), { code: 'EACCES' }))
+      mockedReadlink.mockRejectedValue(Object.assign(new Error('EACCES'), { code: 'EACCES' }))
+      const restricted1 = await environmentIdentity('linux')
+      const restricted2 = await environmentIdentity('linux')
+      expect(restricted1).toMatch(/^host:.+:EACCES:pid-ns:EACCES:net-ns:EACCES$/)
+      expect(restricted2).toBe(restricted1)
+    } finally {
+      mockedReadFile.mockRestore()
+      mockedReadlink.mockRestore()
+    }
   })
 })

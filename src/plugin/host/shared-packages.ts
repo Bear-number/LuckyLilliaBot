@@ -161,12 +161,27 @@ function semaphore(root: string): string | number {
   return process.platform === 'win32' ? `\\\\.\\pipe\\llbot-packages-${digest.toString('hex')}` : 20_000 + digest.readUInt32BE(0) % 20_000
 }
 
-async function environmentIdentity(): Promise<string> {
-  if (process.platform !== 'linux') return `${process.platform}:${hostname()}`
+async function probeProcValue(read: () => Promise<string>, fallbackPrefix: string): Promise<string> {
+  try {
+    const value = (await read()).trim()
+    return value || `${fallbackPrefix}:empty`
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException | undefined)?.code
+    return `${fallbackPrefix}:${code || 'unavailable'}`
+  }
+}
+
+export async function environmentIdentity(platform: NodeJS.Platform = process.platform): Promise<string> {
+  if (platform !== 'linux') return `${platform}:${hostname()}`
   // Equal Docker hostnames do not imply a shared PID namespace or a shared kernel-held semaphore.
-  const [boot, pid, network] = await Promise.all([readFile('/proc/sys/kernel/random/boot_id', 'utf8'),
-    readlink('/proc/self/ns/pid'), readlink('/proc/self/ns/net')])
-  return `${boot.trim()}:${pid}:${network}`
+  // Android chroots or custom kernels without CONFIG_PID_NS / full /proc may omit or restrict
+  // individual /proc entries; fall back deterministically so sibling processes still match.
+  const [boot, pid, network] = await Promise.all([
+    probeProcValue(() => readFile('/proc/sys/kernel/random/boot_id', 'utf8'), `host:${hostname()}`),
+    probeProcValue(() => readlink('/proc/self/ns/pid'), 'pid-ns'),
+    probeProcValue(() => readlink('/proc/self/ns/net'), 'net-ns'),
+  ])
+  return `${boot}:${pid}:${network}`
 }
 
 /** The same user's readonly readers must be discoverable by writable peers without writing the package root. */
