@@ -11,6 +11,8 @@ export const INSTANCE_FILES = {
   pluginData: 'plugin-data',
   /** The plugins' database (builtin:database); the QQ account's own tables are per account under data/database/ */
   database: 'database.db',
+  /** Cached recently seen guilds/users across protocols for WebUI target pickers */
+  directory: 'target-directory.json',
 } as const
 
 // Worked out on every call rather than held in module constants: suites that mock globalVars only have to
@@ -26,6 +28,7 @@ export const configPaths = {
   sharedPluginData: () => path.join(DATA_DIR, 'plugin-data'),
   pluginData: (name?: string) => path.join(configPaths.instance(name), INSTANCE_FILES.pluginData),
   database: (name?: string) => path.join(configPaths.instance(name), INSTANCE_FILES.database),
+  directory: (name?: string) => path.join(configPaths.instance(name), INSTANCE_FILES.directory),
 }
 
 /** Where things lived before instances: read once by the startup migration, then renamed to *.bak. */

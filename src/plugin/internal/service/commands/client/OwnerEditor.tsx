@@ -1,6 +1,6 @@
 import React, { useRef } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
-import { SelectInput, useBots } from '@luckylillia-dev/plugin-sdk/webui'
+import { SelectInput, TargetInput, useBots } from '@luckylillia-dev/plugin-sdk/webui'
 import { formatOwner, parseOwner, type OwnerRow } from './owners'
 
 interface OwnerEditorProps {
@@ -45,15 +45,16 @@ export const OwnerEditor: React.FC<OwnerEditorProps> = ({ value, onChange, disab
                     className="min-w-0 w-full px-2 py-1.5 text-sm"
                   />
                 </div>
-                <input
+                <TargetInput
+                  kind="user"
                   value={row.userId}
-                  onChange={event => change(index, { userId: event.target.value })}
-                  aria-label={`主人 ${index + 1} 的用户 ID`}
-                  aria-invalid={!!errors[`owners.${index}`]}
-                  placeholder={row.platform === 'ntqq' ? 'QQ 号' : row.platform === 'qq' ? '用户 openid' : '用户 ID'}
-                  className="input-field order-3 sm:order-2 basis-full sm:basis-auto min-w-0 px-2.5 sm:px-2 py-1.5 text-sm"
-                  autoComplete="off"
-                  spellCheck={false}
+                  onChange={userId => change(index, { userId })}
+                  platforms={row.platform ? [row.platform] : undefined}
+                  disabled={disabled}
+                  ariaLabel={`主人 ${index + 1} 的用户 ID`}
+                  ariaInvalid={!!errors[`owners.${index}`]}
+                  placeholder={row.platform === 'ntqq' ? '输入 QQ 号或下拉选择用户' : row.platform === 'qq' ? '输入用户 openid 或下拉选择' : '输入用户 ID 或下拉选择'}
+                  className="order-3 sm:order-2 basis-full sm:basis-auto min-w-0"
                 />
                 <button
                   type="button"

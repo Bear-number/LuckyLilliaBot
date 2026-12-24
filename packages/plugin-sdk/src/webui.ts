@@ -603,6 +603,64 @@ export interface SelectInputProps<T = string> {
 /** A dropdown in the WebUI's style; a `<select>` opens a list the browser draws in the system's. Values compare with `===`. */
 export declare function SelectInput<T = string>(props: SelectInputProps<T>): any
 
+export type BotTargetKind = 'guild' | 'user'
+
+export interface BotTargetOption {
+  id: string
+  name?: string
+  remark?: string
+  avatar?: string
+  platform: string
+  botSid: string
+  source: 'api' | 'seen'
+}
+
+export interface TargetInputProps {
+  kind: BotTargetKind
+  value: string
+  onChange(value: string): void
+  platforms?: readonly string[]
+  bots?: readonly string[]
+  placeholder?: string
+  disabled?: boolean
+  className?: string
+  ariaLabel?: string
+  ariaInvalid?: boolean
+}
+
+export interface TargetMultiInputProps {
+  kind: BotTargetKind
+  value: readonly string[]
+  onChange(value: string[]): void
+  platforms?: readonly string[]
+  bots?: readonly string[]
+  /** When true, selecting an option from the dropdown stores `platform:id` instead of a bare `id`. */
+  prefixPlatform?: boolean
+  placeholder?: string
+  disabled?: boolean
+  className?: string
+  ariaLabel?: string
+}
+
+/** Editable single guild/user input: supports typing an arbitrary ID or picking by name from the dropdown. */
+export declare const TargetInput: WebUIComponent<TargetInputProps>
+
+/** Editable multi guild/user selector: combines named chips, searchable dropdown selection, and paste/manual entry. */
+export declare const TargetMultiInput: WebUIComponent<TargetMultiInputProps>
+
+/** Selectable guilds or users aggregated from online bots and passively observed sessions. */
+export declare function useBotTargets(
+  kind: BotTargetKind,
+  options?: { platforms?: readonly string[]; bots?: readonly string[]; enabled?: boolean },
+): {
+  items: BotTargetOption[]
+  allItems: BotTargetOption[]
+  partial: boolean
+  loading: boolean
+  error?: string
+  refresh(): Promise<void>
+}
+
 /** Every plugin entry the WebUI lists, kept current; null until the list loads. */
 export declare function usePlugins(): PluginEntryStatus[] | null
 

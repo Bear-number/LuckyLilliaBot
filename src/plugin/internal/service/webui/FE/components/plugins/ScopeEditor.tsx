@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import { useBots } from '../../stores/botsStore'
 import { EntryScope, IdFilter, ScopeCombinator } from '../../types/plugins'
+import { TargetMultiInput } from '../common/TargetPicker'
 import { PLATFORM_LABEL, scopeSummary } from './meta'
 
 interface ScopeEditorProps {
@@ -64,14 +65,18 @@ const toggled = (list: string[] | undefined, item: string, on: boolean) => {
   return on ? [...rest, item] : rest
 }
 
-const FilterInput: React.FC<{ label: string; hint: string; value: IdFilter | undefined; onChange(value: IdFilter | undefined): void }> = ({ label, hint, value, onChange }) => {
+const FilterInput: React.FC<{
+  kind: 'guild' | 'user'
+  label: string
+  hint: string
+  platforms?: readonly string[]
+  bots?: readonly string[]
+  prefixPlatform?: boolean
+  value: IdFilter | undefined
+  onChange(value: IdFilter | undefined): void
+}> = ({ kind, label, hint, platforms, bots, prefixPlatform, value, onChange }) => {
   const mode: FilterMode = value?.mode ?? 'all'
-  // Kept as typed, blanks and all, while the ids follow it
-  const [text, setText] = useState(value?.ids.join('\n') ?? '')
-  useEffect(() => {
-    if (!value) setText('')
-  }, [value])
-  const ids = (raw: string) => raw.split(/[\s,，]+/).map(id => id.trim()).filter(Boolean)
+  const currentIds = value?.ids ?? []
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-3 flex-wrap">
@@ -81,7 +86,7 @@ const FilterInput: React.FC<{ label: string; hint: string; value: IdFilter | und
             <button
               key={option.value}
               type="button"
-              onClick={() => onChange(option.value === 'all' ? undefined : { mode: option.value, ids: ids(text) })}
+              onClick={() => onChange(option.value === 'all' ? undefined : { mode: option.value, ids: currentIds })}
               className={`px-3 py-1 rounded-full text-xs whitespace-nowrap transition-colors ${mode === option.value ? 'gradient-primary text-white' : 'bg-theme-item text-theme-secondary hover:text-theme'}`}
             >
               {option.label}
@@ -90,15 +95,15 @@ const FilterInput: React.FC<{ label: string; hint: string; value: IdFilter | und
         </div>
       </div>
       {mode !== 'all' && (
-        <textarea
-          value={text}
-          onChange={(e) => {
-            setText(e.target.value)
-            onChange({ mode: mode as IdFilter['mode'], ids: ids(e.target.value) })
-          }}
-          rows={3}
+        <TargetMultiInput
+          kind={kind}
+          value={currentIds}
+          onChange={ids => onChange({ mode: mode as IdFilter['mode'], ids })}
+          platforms={platforms}
+          bots={bots}
+          prefixPlatform={prefixPlatform}
           placeholder={hint}
-          className="input-field font-mono text-sm"
+          ariaLabel={`${label}筛选列表`}
         />
       )}
     </div>
@@ -143,8 +148,26 @@ const RuleFields: React.FC<{ value: EntryScope; onChange(next: EntryScope): void
           </div>
         </div>
       )}
-      <FilterInput label="群" hint="群号（官方机器人填群 openid），每行一个或用逗号分隔；指定单平台可写为 平台:群号" value={value.guilds} onChange={guilds => set({ guilds })} />
-      <FilterInput label="用户" hint="QQ 号（官方机器人填用户 openid），每行一个或用逗号分隔" value={value.users} onChange={users => set({ users })} />
+      <FilterInput
+        kind="guild"
+        label="群"
+        hint="输入或搜索群名/群号，支持下拉选择或粘贴多个；指定单平台可写 平台:群号"
+        platforms={value.platforms}
+        bots={value.bots}
+        prefixPlatform={new Set(bots.map(bot => bot.platform)).size > 1 && (!value.platforms || value.platforms.length !== 1)}
+        value={value.guilds}
+        onChange={guilds => set({ guilds })}
+      />
+      <FilterInput
+        kind="user"
+        label="用户"
+        hint="输入或搜索昵称/备注/QQ号，支持下拉选择或粘贴多个；指定单平台可写 平台:用户ID"
+        platforms={value.platforms}
+        bots={value.bots}
+        prefixPlatform={new Set(bots.map(bot => bot.platform)).size > 1 && (!value.platforms || value.platforms.length !== 1)}
+        value={value.users}
+        onChange={users => set({ users })}
+      />
       <label className="flex flex-wrap items-center gap-x-3 gap-y-1.5 cursor-pointer">
         <span className="text-sm text-theme w-12 flex-shrink-0">私聊</span>
         <input type="checkbox" className="switch-toggle" checked={value.direct !== false} onChange={e => set({ direct: e.target.checked ? undefined : false })} />

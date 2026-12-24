@@ -1,13 +1,14 @@
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, ExternalLink, Loader2, Save } from 'lucide-react'
 import type {
-  BotInfo, DurationInputProps, PageView, PathInputProps, PluginConfigState, PluginEntryStatus, SchemaFormProps,
-  SchemaSettingsProps, SelectInputProps, SlotMap, SlotProps, StatusNoticeProps,
+  BotInfo, BotTargetKind, DurationInputProps, PageView, PathInputProps, PluginConfigState, PluginEntryStatus, SchemaFormProps,
+  SchemaSettingsProps, SelectInputProps, SlotMap, SlotProps, StatusNoticeProps, TargetInputProps, TargetMultiInputProps,
 } from '@luckylillia-dev/plugin-sdk/webui'
 import { HostSelector } from '../components/common/HostSelector'
 import { PathPicker } from '../components/common/PathPicker'
 import { DurationPicker } from '../components/common/DurationPicker'
 import { Select } from '../components/common/Select'
+import { TargetInput as TargetInputControl, TargetMultiInput as TargetMultiInputControl } from '../components/common/TargetPicker'
 import { showToast } from '../components/common/Toast'
 import { iconByName, pluginDescription, pluginTitle } from '../components/plugins/meta'
 import PluginIcon from '../components/plugins/PluginIcon'
@@ -17,6 +18,7 @@ import { SchemaField } from '../components/plugins/schema/SchemaField'
 import type { PluginStatus } from '../types/plugins'
 import { ConfigConflictError, ConfigRejectedError, describePlugin, savePluginConfig } from '../utils/pluginApi'
 import { useBots as useBotsStore } from '../stores/botsStore'
+import { useBotTargets as useBotTargetsStore } from '../stores/targetsStore'
 import { useLayout } from '../stores/layoutStore'
 import { usePluginContext } from './context'
 import { usePluginList } from './pluginList'
@@ -218,6 +220,17 @@ export const PathInput: React.FC<PathInputProps> = PathPicker
 export const DurationInput: React.FC<DurationInputProps> = DurationPicker
 
 export const SelectInput: <T = string>(props: SelectInputProps<T>) => React.ReactNode = Select
+
+export const TargetInput: React.FC<TargetInputProps> = TargetInputControl
+
+export const TargetMultiInput: React.FC<TargetMultiInputProps> = TargetMultiInputControl
+
+export function useBotTargets(
+  kind: BotTargetKind,
+  options?: { platforms?: readonly string[]; bots?: readonly string[]; enabled?: boolean },
+) {
+  return useBotTargetsStore(kind, options)
+}
 
 export function usePlugins(): PluginEntryStatus[] | null {
   return usePluginList(state => state.plugins)

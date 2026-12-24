@@ -29,6 +29,7 @@ import { currentInstance, InstanceChoice } from '@/common/instance'
 import { configPaths } from '@/common/configPaths'
 import PluginService from '../plugin/host'
 import BotsService from '../universal/bots'
+import BotDirectoryService from '../universal/directory'
 import Http from '@cordisjs/http'
 import { builtinPlugins } from '../plugin/internal'
 import { registerLegacyStdAliases } from '@/common/utils/http'
@@ -124,6 +125,7 @@ async function onLoad() {
   await registerLegacyStdAliases(ctx)
   ctx.use(ConfigService)
   ctx.use(BotsService)
+  ctx.use(BotDirectoryService, { file: configPaths.directory() })
   // Builtins and optional npm protocol/adapter packages share the same entry lifecycle.
   const plugins = ctx.use(PluginService, {
     file: configPaths.plugins(),

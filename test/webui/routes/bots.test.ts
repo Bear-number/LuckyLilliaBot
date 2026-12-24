@@ -26,3 +26,52 @@ describe('GET /bots', () => {
     expect(await (await createTestApp(createBotsRoutes(ctx)).request('/bots')).json()).toEqual({ success: true, data: [] })
   })
 })
+
+describe('GET /bots/guilds and /bots/users', () => {
+  it('forwards filters and refresh flag to botDirectory', async () => {
+    const calls: unknown[] = []
+    const directory = {
+      list: async (kind: string, query: unknown) => {
+        calls.push({ kind, query })
+        return {
+          items: [{ id: '100', name: '开发群', platform: 'ntqq', botSid: 'ntqq:10001', source: 'api' }],
+          partial: false,
+        }
+      },
+    }
+    const ctx = { get: (name: string) => (name === 'botDirectory' ? directory : undefined) } as unknown as Context
+    const app = createTestApp(createBotsRoutes(ctx))
+
+    const guildRes = await (await app.request('/bots/guilds?platform=ntqq,qq&bot=ntqq:10001&q=开发&refresh=1')).json()
+    expect(guildRes).toEqual({
+      success: true,
+      data: {
+        items: [{ id: '100', name: '开发群', platform: 'ntqq', botSid: 'ntqq:10001', source: 'api' }],
+        partial: false,
+      },
+    })
+    expect(calls[0]).toEqual({
+      kind: 'guild',
+      query: { platforms: ['ntqq', 'qq'], bots: ['ntqq:10001'], q: '开发', refresh: true },
+    })
+
+    await app.request('/bots/users')
+    expect(calls[1]).toEqual({
+      kind: 'user',
+      query: { platforms: undefined, bots: undefined, q: undefined, refresh: false },
+    })
+  })
+
+  it('returns an empty list when botDirectory is unavailable', async () => {
+    const ctx = { get: () => undefined } as unknown as Context
+    const app = createTestApp(createBotsRoutes(ctx))
+    expect(await (await app.request('/bots/guilds')).json()).toEqual({
+      success: true,
+      data: { items: [], partial: false },
+    })
+    expect(await (await app.request('/bots/users')).json()).toEqual({
+      success: true,
+      data: { items: [], partial: false },
+    })
+  })
+})
