@@ -402,7 +402,7 @@ export function guildUser(host: { names?: UserNames }, user: Partial<User> & { i
 
 // <@openid> and <@all> as documented for GROUP_MESSAGE_CREATE; the qqbot-at forms are what sending uses now. A QQ face
 // comes as <faceType=1,faceId="13",ext="<base64 of {"text":"[呲牙]"}>">, which the platform documents nowhere
-const MENTION = /<@!?([^>\s]+)>|<qqbot-at-user\s+id="([^"]+)"\s*\/>|<qqbot-at-everyone\s*\/>|<faceType=\d+,faceId="(\d+)"(?:,ext="([^"]*)")?>/g
+const MENTION = /<@!?([^>\s]+)>|<qqbot-at-user\s+id="([^"]+)"\s*\/>|<qqbot-at-everyone\s*\/>|<faceType=(\d+),faceId="(\d*)"(?:,ext="([^"]*)")?>/g
 
 function decodeContent(host: DecodeHost, data: UserMessage): h[] {
   const elements: h[] = []
@@ -412,12 +412,21 @@ function decodeContent(host: DecodeHost, data: UserMessage): h[] {
     if (id && mention.username && !mention.is_you) host.names?.set('qq', id, mention.username)
   }
   const content = data.content ?? ''
+  const forward = (data.message_type === 102 || /^===\s*消息\s*1\s*===/m.test(content))
+    ? decodeRenderedForward(content)
+    : undefined
+  if (forward) {
+    elements.push(forward)
+    for (const attachment of data.attachments ?? []) elements.push(decodeAttachment(attachment))
+    return elements
+  }
   let last = 0
   for (const match of content.matchAll(MENTION)) {
     if (match.index > last) elements.push(h.text(content.slice(last, match.index)))
     last = match.index + match[0].length
-    if (match[3]) {
-      elements.push(decodeFace(match[3], match[4]))
+    if (match[3] !== undefined) {
+      const faceEl = decodeFace(match[4], match[5], match[3])
+      if (faceEl) elements.push(faceEl)
       continue
     }
     const id = match[1] ?? match[2]
@@ -443,12 +452,24 @@ function decodeContent(host: DecodeHost, data: UserMessage): h[] {
 }
 
 /** The face's name is in `ext`, base64 of `{"text":"[呲牙]"}`; the brackets may be missing. */
-function decodeFace(id: string, ext?: string): h {
+function decodeFace(id: string, ext?: string, faceType?: string): h | undefined {
+  let rawText = ''
   let name = ''
   try {
     const text = ext ? JSON.parse(Buffer.from(ext, 'base64').toString('utf8'))?.text : undefined
-    if (typeof text === 'string') name = text.replace(/^\[(.*)\]$/, '$1').replace(/^\//, '')
+    if (typeof text === 'string' && text.trim()) {
+      rawText = text.trim()
+      name = rawText.replace(/^\[(.*)\]$/, '$1').replace(/^\//, '')
+    }
   } catch {}
+  // Market/super faces (`faceType=4, faceId=""`) carry no image URL or ID from QQ Official, only the fallback label in `ext`
+  if (!id) {
+    return rawText ? h.text(rawText) : (name ? h.text(`[${name}]`) : undefined)
+  }
+  // QQ Official prepends `<faceType=6,faceId="0",ext="eyJ0ZXh0IjoiIn0=">` as an empty placeholder alongside custom sticker images
+  if (faceType === '6' && id === '0' && !name) {
+    return undefined
+  }
   return h('face', name ? { id, name } : { id })
 }
 
@@ -499,9 +520,217 @@ function quoteAuthor(host: DecodeHost, quoted: MessageElement | undefined, ref: 
   })
 }
 
+const INLINE_FACE = /<faceType=(\d+),faceId="(\d*)"(?:,ext="([^"]*)")?>/g
+
+/** Decodes inline QQ `<faceType=...>` tags inside rendered forward/quote text while keeping plain text intact. */
+function decodeFaceText(text: string): h[] {
+  if (!text) return []
+  const out: h[] = []
+  let last = 0
+  for (const match of text.matchAll(INLINE_FACE)) {
+    if (match.index > last) out.push(h.text(text.slice(last, match.index)))
+    last = match.index + match[0].length
+    const faceEl = decodeFace(match[2], match[3], match[1])
+    if (faceEl) out.push(faceEl)
+  }
+  if (last < text.length) out.push(h.text(text.slice(last)))
+  return out
+}
+
+/**
+ * Decodes a platform-rendered attachment line inside forward messages, e.g.:
+ * `[附件1] 类型:图片 文件名:a.jpg 尺寸:1966x2622 大小:461.7KB URL:https://multimedia.nt.qq.com.cn/download?...`
+ */
+function decodeInlineAttachment(line: string): h | undefined {
+  const match = /^\s*\[附件\d+\]\s*(.+)$/.exec(line)
+  if (!match) return undefined
+  const body = match[1]
+  const urlMatch = /(?:^|\s)URL:(https?:\/\/\S+)/i.exec(body)
+  if (!urlMatch) return undefined
+  const url = absoluteUrl(urlMatch[1])
+  const type = /(?:^|\s)类型:(\S+)/.exec(body)?.[1] ?? ''
+  const filename = /(?:^|\s)文件名:(\S+)/.exec(body)?.[1]
+  const sizeMatch = /(?:^|\s)尺寸:(\d+)x(\d+)/i.exec(body)
+  if (type.startsWith('图片')) {
+    const attrs = sizeMatch ? { width: Number(sizeMatch[1]), height: Number(sizeMatch[2]) } : {}
+    return h.image(url, attrs)
+  }
+  if (type.startsWith('视频')) return h.video(url)
+  if (type.startsWith('语音') || type.startsWith('音频')) return h.audio(url)
+  return h.file(url, filename ? { title: filename } : {})
+}
+
+function splitTopAssociatedBlocks(lines: string[]): string[][] {
+  const itemLines: { index: number; indent: number }[] = []
+  for (let i = 0; i < lines.length; i++) {
+    const m = /^(\s*)---\s*第\d+条\s*---\s*$/.exec(lines[i])
+    if (m) itemLines.push({ index: i, indent: m[1].length })
+  }
+  if (!itemLines.length) return []
+  const baseIndent = Math.min(...itemLines.map(item => item.indent))
+  const topStarts = itemLines.filter(item => item.indent === baseIndent).map(item => item.index)
+  const blocks: string[][] = []
+  for (let i = 0; i < topStarts.length; i++) {
+    const end = i + 1 < topStarts.length ? topStarts[i + 1] : lines.length
+    blocks.push(lines.slice(topStarts[i] + 1, end))
+  }
+  return blocks
+}
+
+function decodeAssociatedForward(lines: string[], title?: string, depth = 0): h | undefined {
+  if (depth > 8) return undefined
+  const blocks = splitTopAssociatedBlocks(lines)
+  if (!blocks.length) return undefined
+  const nodes: h[] = []
+  for (const block of blocks) {
+    const node = decodeNodeLines(block, depth + 1)
+    if (node.children.length) nodes.push(node)
+  }
+  if (!nodes.length) return undefined
+  return h('message', { forward: true, ...(title ? { title } : {}) }, nodes)
+}
+
+function decodeNodeLines(lines: string[], depth = 0): h {
+  let authorName = ''
+  let msgType = ''
+  const contentLines: string[] = []
+  const media: h[] = []
+  const assocLines: string[] = []
+  let inContent = false
+  let inAssoc = false
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim()
+    if (inAssoc) {
+      assocLines.push(rawLine)
+      continue
+    }
+    if (!trimmed) {
+      if (inContent) contentLines.push('')
+      continue
+    }
+    if (/^\[关联消息\]\s*$/.test(trimmed)) {
+      inContent = false
+      inAssoc = true
+      continue
+    }
+    const contentMatch = /^\[消息内容\]\s?(.*)$/.exec(trimmed)
+    if (contentMatch) {
+      inContent = true
+      if (contentMatch[1]) contentLines.push(contentMatch[1])
+      continue
+    }
+    const senderMatch = /^\[发送者\]\s*(.*)$/.exec(trimmed)
+    if (senderMatch) {
+      inContent = false
+      if (senderMatch[1]) authorName = senderMatch[1].trim()
+      continue
+    }
+    const typeMatch = /^\[消息类型\]\s*(.*)$/.exec(trimmed)
+    if (typeMatch) {
+      inContent = false
+      if (typeMatch[1]) msgType = typeMatch[1].trim()
+      continue
+    }
+    const att = decodeInlineAttachment(trimmed)
+    if (att) {
+      inContent = false
+      media.push(att)
+      continue
+    }
+    if (inContent) contentLines.push(trimmed)
+  }
+
+  const children: h[] = []
+  if (authorName) children.push(h('author', { name: authorName }))
+  const text = contentLines.join('\n').trim()
+  const titleMatch = /^\[(.*聊天记录)\]$/.exec(text)
+  const isNestedForward = msgType.includes('合并转发') || Boolean(titleMatch)
+
+  if (assocLines.length > 0 && isNestedForward) {
+    const nested = decodeAssociatedForward(assocLines, titleMatch?.[1], depth)
+    if (nested) {
+      if (text && !titleMatch) children.push(...decodeFaceText(text))
+      children.push(nested)
+      children.push(...media)
+      return h('message', {}, children)
+    }
+  }
+
+  if (text) children.push(...decodeFaceText(text))
+  children.push(...media)
+  if (assocLines.length > 0) {
+    for (const rawLine of assocLines) {
+      const nestedAtt = decodeInlineAttachment(rawLine.trim())
+      if (nestedAtt) children.push(nestedAtt)
+    }
+  }
+  return h('message', {}, children)
+}
+
+/**
+ * Decodes a direct forward message (`message_type: 102`) rendered by QQ Official into plain text:
+ * `[群聊的聊天记录]\n=== 消息 1 ===\n[消息内容] ...\n[发送者] ...\n[附件1] 类型:图片 ... URL:...`
+ */
+function decodeRenderedForward(text: string): h | undefined {
+  const lines = text.replace(/\r\n/g, '\n').split('\n')
+  const starts: number[] = []
+  for (let i = 0; i < lines.length; i++) {
+    if (/^===\s*消息\s*\d+\s*===\s*$/.test(lines[i])) starts.push(i)
+  }
+  if (!starts.length) return undefined
+  const bodySlice = lines.slice(starts[0]).join('\n')
+  if (!/\[(?:发送者|附件\d+|消息内容)\]/.test(bodySlice)) return undefined
+  // A single `=== 消息 1 ===` block without `[发送者]` or `[附件N]` is a normal quote rendering, not a direct forward
+  if (starts.length === 1 && !/\[(?:发送者|附件\d+)\]/.test(bodySlice)) return undefined
+
+  const headerLine = lines.slice(0, starts[0]).map(l => l.trim()).filter(Boolean)[0] ?? ''
+  const titleMatch = /^\[(.*聊天记录)\]$/.exec(headerLine)
+
+  const nodes: h[] = []
+  for (let i = 0; i < starts.length; i++) {
+    const end = i + 1 < starts.length ? starts[i + 1] : lines.length
+    const node = decodeNodeLines(lines.slice(starts[i] + 1, end), 0)
+    if (node.children.length) nodes.push(node)
+  }
+  if (!nodes.length) return undefined
+  return h('message', { forward: true, ...(titleMatch ? { title: titleMatch[1] } : {}) }, nodes)
+}
+
+/**
+ * Decodes `[关联消息]\n--- 第N条 ---` blocks inside a quoted forward message (`message_type: 103`).
+ * Normal quotes of a message that itself quotes another message only have a single plain text entry without
+ * a forward title or attachments and are intentionally left alone.
+ */
+function decodeQuotedForward(text: string, headText: string): h | undefined {
+  const lines = text.replace(/\r\n/g, '\n').split('\n')
+  const assocIndex = lines.findIndex(line => /^\s*\[关联消息\]\s*$/.test(line))
+  if (assocIndex < 0) return undefined
+
+  const rest = lines.slice(assocIndex + 1)
+  const blocks = splitTopAssociatedBlocks(rest)
+  if (!blocks.length) return undefined
+
+  const hasInlineAttachment = rest.some(line => /\[附件\d+\].*URL:https?:\/\//i.test(line))
+  const hasNestedForward = rest.some(line => /\[消息类型\]\s*合并转发/.test(line))
+  const titleMatch = /^\[(.*聊天记录)\]$/.exec(headText.trim())
+  if (!titleMatch && blocks.length < 2 && !hasInlineAttachment && !hasNestedForward) return undefined
+
+  return decodeAssociatedForward(rest, titleMatch?.[1], 0)
+}
+
 function decodeQuotedElement(element: MessageElement): h[] {
   const children: h[] = []
-  if (element.content) children.push(h.text(quotedText(element.content)))
+  if (element.content) {
+    const head = quotedText(element.content)
+    const forward = decodeQuotedForward(element.content, head)
+    if (forward) {
+      if (head) children.push(h.text(head))
+      children.push(forward)
+    } else if (head) {
+      children.push(...decodeFaceText(head))
+    }
+  }
   for (const attachment of element.attachments ?? []) children.push(decodeAttachment(attachment))
   return children
 }

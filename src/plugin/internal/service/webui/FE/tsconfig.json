@@ -18,6 +18,7 @@
   "include": [
     "./**/*",
     "../../../../../common/types.ts",
+    "../../../../../common/utils/changelog.ts",
     "../../../../../common/schema/**/*",
     "../../../protocol/qq-official/setupTypes.ts",
     "../../../protocol/qq-official/statsTypes.ts",

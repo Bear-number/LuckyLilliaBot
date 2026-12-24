@@ -10,6 +10,12 @@ import { isGitHubSource, type GitHubSource } from './github-source'
 
 export const MARKET_PACKAGE = '@luckylillia-dev/market'
 
+export interface CatalogChangelogEntry {
+  readonly version: string
+  readonly date?: string
+  readonly body: string
+}
+
 export interface CatalogEntry {
   github?: GitHubSource
   name: string
@@ -22,6 +28,7 @@ export interface CatalogEntry {
   /** A package-relative image path or external HTTP(S) URL, as stored in plugins.json. */
   icon?: string
   screenshots?: readonly CatalogScreenshot[]
+  changelogs?: readonly CatalogChangelogEntry[]
   /** The exact version approved by the directory, independently of the plugin's npm latest tag. */
   version: string
 }
@@ -60,6 +67,40 @@ function repository(value: unknown): value is string {
     && !/(?:\/\.\.?|\.git)$/.test(value)
 }
 
+const MAX_CHANGELOG_ENTRIES = 20
+const MAX_CHANGELOG_BODY = 16_000
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
+function parseChangelogs(raw: unknown): Map<string, readonly CatalogChangelogEntry[]> {
+  const result = new Map<string, readonly CatalogChangelogEntry[]>()
+  if (raw === undefined) return result
+  if (!object(raw)) fail('changelogs.json 必须是对象')
+  for (const [name, entries] of Object.entries(raw)) {
+    if (!isPackageName(name) || !Array.isArray(entries) || entries.length > MAX_CHANGELOG_ENTRIES) {
+      fail(`changelogs.json 中 ${name} 的更新日志格式无效`)
+    }
+    const parsed: CatalogChangelogEntry[] = []
+    for (const item of entries) {
+      if (!object(item) || !only(item, ['version', 'date', 'body'])) fail(`${name} 的更新日志条目包含无效字段`)
+      if (!isExactVersion(item.version)) fail(`${name} 的更新日志版本号无效`)
+      if (Object.hasOwn(item, 'date') && (typeof item.date !== 'string' || !DATE_PATTERN.test(item.date))) {
+        fail(`${name} 的更新日志日期无效`)
+      }
+      if (typeof item.body !== 'string' || !item.body.trim() || item.body.length > MAX_CHANGELOG_BODY
+        || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(item.body)) {
+        fail(`${name} 的更新日志正文无效`)
+      }
+      parsed.push(Object.freeze({
+        version: item.version,
+        ...(item.date ? { date: item.date as string } : {}),
+        body: item.body.trim(),
+      }))
+    }
+    if (parsed.length) result.set(name, Object.freeze(parsed))
+  }
+  return result
+}
+
 /** Read only the catalog JSON. No package code is imported or written to disk. */
 function parseArchive(tar: Buffer): CatalogSnapshot {
   if (tar.length < 1024 || tar.length % 512 !== 0 || !tar.subarray(-1024).every(byte => byte === 0)) {
@@ -74,24 +115,27 @@ function parseArchive(tar: Buffer): CatalogSnapshot {
       || (path !== 'package' && !path.startsWith('package/'))) fail('目录包包含无效文件路径')
     if (paths.has(path)) fail(`目录包重复文件：${path}`)
     paths.add(path)
-    if (path !== 'package/plugins.json') continue
+    if (path !== 'package/plugins.json' && path !== 'package/changelogs.json') continue
     if (entry.type !== 'file') fail(`${path} 必须是普通文件`)
     if (entry.data.length > MAX_JSON) fail(`${path} 超过允许的大小`)
     files.set(path, entry.data)
   }
-  const json = (path: string): unknown => {
+  const json = (path: string, required = true): unknown => {
     const data = files.get(path)
-    if (!data) fail(`目录包缺少 ${path}`)
+    if (!data) {
+      if (required) fail(`目录包缺少 ${path}`)
+      return undefined
+    }
     try {
       return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data))
     } catch {
       fail(`${path} 不是有效的 UTF-8 JSON`)
     }
   }
-  return parseCatalog(json('package/plugins.json'))
+  return parseCatalog(json('package/plugins.json'), parseChangelogs(json('package/changelogs.json', false)))
 }
 
-function parseCatalog(plugins: unknown): CatalogSnapshot {
+function parseCatalog(plugins: unknown, changelogs = new Map<string, readonly CatalogChangelogEntry[]>()): CatalogSnapshot {
   if (!Array.isArray(plugins) || plugins.length > MAX_PLUGINS) fail('plugins.json 必须是大小合理的插件数组')
   const entries = new Map<string, CatalogEntry>()
   for (const plugin of plugins) {
@@ -118,12 +162,14 @@ function parseCatalog(plugins: unknown): CatalogSnapshot {
     }
     const version = plugin.version
     if (!isExactVersion(version)) fail(`${name} 缺少有效的精确版本号`)
+    const pluginChangelogs = changelogs.get(name)
     entries.set(name, Object.freeze({
       name, title: plugin.title, description: plugin.description, repository: plugin.repository,
       ...(plugin.category === undefined ? {} : { category: plugin.category as PluginCategory }),
       author: Object.freeze({ name: plugin.author.name, ...(plugin.author.url ? { url: plugin.author.url as string } : {}) }),
       ...(plugin.icon ? { icon: plugin.icon as string } : {}),
       ...(screenshots?.length ? { screenshots: Object.freeze(screenshots.map(item => typeof item === 'string' ? item : Object.freeze({ ...item }))) } : {}),
+      ...(pluginChangelogs?.length ? { changelogs: pluginChangelogs } : {}),
       version,
       ...(plugin.github ? { github: Object.freeze({ ...plugin.github as GitHubSource }) } : {}),
     }))

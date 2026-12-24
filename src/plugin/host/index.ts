@@ -25,6 +25,7 @@ import { hooksOf } from '../../universal/cordis'
 import { removeScannedPackage, scannedPackagePath } from './package-location'
 import { PluginDataDirs } from './storage'
 import { maskSecrets, restoreSecrets, secretPaths } from './secrets'
+import { parseChangelogMarkdown, type ChangelogEntry } from '@/common/utils/changelog'
 import { acceptsScope, EntryScope, normalizeScope } from './scope'
 import type BotsService from '../../universal/bots'
 import type { ListenerPolicy } from '../../universal/bots'
@@ -114,6 +115,7 @@ export interface PluginDetails {
   /** The URL of the details file's directory, which its relative image paths resolve against */
   base: string
   screenshots: { url: string; caption?: string }[]
+  changelogs?: ChangelogEntry[]
 }
 
 export interface ListenerError {
@@ -963,10 +965,14 @@ class PluginService extends Service {
     const pkg = this.builtinPackages.package(name) ?? this.packages.get(name)
     if (!pkg) return { base: '', screenshots: [] }
     const dir = pkg.detailsFile ? path.posix.dirname(pkg.detailsFile) : '.'
+    const changelogs = pkg.changelogFile
+      ? parseChangelogMarkdown(await readFile(path.resolve(pkg.root, pkg.changelogFile), 'utf8').catch(() => ''))
+      : []
     return {
       ...pkg.detailsFile ? { markdown: await readFile(path.resolve(pkg.root, pkg.detailsFile), 'utf8') } : {},
       base: assetUrl(pkg, dir === '.' ? '' : `${dir}/`),
       screenshots: pkg.screenshots.map(({ file, caption }) => ({ url: assetUrl(pkg, file), ...caption ? { caption } : {} })),
+      ...(changelogs.length ? { changelogs } : {}),
     }
   }
 
@@ -1466,7 +1472,7 @@ class PluginService extends Service {
     if (pkg?.author) status.author = pkg.author
     if (pkg?.repository) status.repository = pkg.repository
     if (pkg?.iconFile) status.iconUrl = assetUrl(pkg, pkg.iconFile)
-    if (pkg?.detailsFile || pkg?.screenshots.length) status.hasDetails = true
+    if (pkg?.detailsFile || pkg?.changelogFile || pkg?.screenshots.length) status.hasDetails = true
     if (entry.scope) status.scope = entry.scope
     if (!builtin) status.trusted = this.isTrusted(entry.name)
     if (builtin) {

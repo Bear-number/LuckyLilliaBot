@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, mkdir, readFile, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import * as fs from 'node:fs/promises'
 import path from 'node:path'
 import { tmpdir } from 'node:os'
@@ -185,5 +185,84 @@ describe('shared plugin package processes', () => {
     expect(result.instances).toHaveLength(1)
     expect(result.instances[0].instance).toBe('writer')
     await expect(readFile(staleFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('refreshes its own peer file heartbeat mtime while running', async () => {
+    const root = await directory()
+    const local = new SharedPackages({
+      roots: [root],
+      instance: 'heartbeater',
+      heartbeatInterval: 30,
+      async prepare() {},
+      async finish() { return { status: 'unchanged', entries: [] } },
+      warn() {},
+    })
+    coordinators.push(local)
+    await local.initialize(async () => {})
+
+    const peerFile = path.join(root, '.llbot-packages', 'peers', `${local.id}.json`)
+    const peerData = JSON.parse(await readFile(peerFile, 'utf8'))
+    expect(peerData.heartbeat).toBe(30)
+
+    const oldTime = new Date(Date.now() - 120_000)
+    await utimes(peerFile, oldTime, oldTime)
+    await vi.waitFor(async () => {
+      const info = await stat(peerFile)
+      expect(info.mtimeMs).toBeGreaterThan(oldTime.getTime() + 60_000)
+    }, { timeout: 2000, interval: 20 })
+  })
+
+  it('auto-prunes expired foreign-host peer files while refusing active or legacy foreign peers with diagnostic details', async () => {
+    const root = await directory()
+    const local = new SharedPackages({
+      roots: [root],
+      instance: 'writer',
+      async prepare() {},
+      async finish() { return { status: 'unchanged', entries: [] } },
+      warn() {},
+    })
+    coordinators.push(local)
+    await local.initialize(async () => {})
+
+    const peersDir = path.join(root, '.llbot-packages', 'peers')
+
+    // 1. Fresh foreign peer with heartbeat -> refused with instance/host/pid/file details
+    const freshFile = path.join(peersDir, 'foreign-fresh.json')
+    await writeFile(freshFile, JSON.stringify({
+      id: 'foreign-fresh',
+      instance: 'old-container',
+      pid: 42,
+      host: 'other-container-host',
+      environment: 'other-boot:pid:[1]:net:[1]',
+      port: 34567,
+      secret: 's1',
+      heartbeat: 15_000,
+    }))
+    await expect(
+      local.exclusive(root, () => local.change({ root, name: 'example', kind: 'uninstall' }, async () => {})),
+    ).rejects.toThrow(/old-container.*host=other-container-host, pid=42.*foreign-fresh\.json/)
+
+    // 2. Same foreign peer once its heartbeat expires (> 4 * 15_000ms) -> auto-pruned and update succeeds
+    const expired = new Date(Date.now() - 120_000)
+    await utimes(freshFile, expired, expired)
+    const result = await local.exclusive(root, () => local.change({ root, name: 'example', kind: 'uninstall' }, async () => {}))
+    expect(result.instances).toHaveLength(1)
+    await expect(readFile(freshFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+
+    // 3. Legacy foreign peer without heartbeat field -> still refused even with old mtime, with file path hint
+    const legacyFile = path.join(peersDir, 'foreign-legacy.json')
+    await writeFile(legacyFile, JSON.stringify({
+      id: 'foreign-legacy',
+      instance: 'legacy-container',
+      pid: 99,
+      host: 'legacy-host',
+      environment: 'legacy-boot:pid:[2]:net:[2]',
+      port: 34568,
+      secret: 's2',
+    }))
+    await utimes(legacyFile, expired, expired)
+    await expect(
+      local.exclusive(root, () => local.change({ root, name: 'example', kind: 'uninstall' }, async () => {})),
+    ).rejects.toThrow(/legacy-container.*host=legacy-host, pid=99.*foreign-legacy\.json/)
   })
 })

@@ -158,7 +158,7 @@ export class WebuiServer extends Service implements WebUIServer {
         if (gateway) {
           // The manager routes this instance's requests here from now on
           process.send?.({ type: 'webui', port: info.port } satisfies InstanceMessage)
-          this.ctx.logger.info(`实例 WebUI 已就绪（内部端口 127.0.0.1:${info.port}，通过管理器的 WebUI 地址访问）`)
+          this.ctx.logger.debug(`实例 WebUI 已就绪（内部端口 127.0.0.1:${info.port}，通过管理器的 WebUI 地址访问）`)
         } else {
           const displayHost = host || '0.0.0.0'
           this.ctx.logger.info(`Webui 服务器已启动 ${displayHost}:${info.port}`)

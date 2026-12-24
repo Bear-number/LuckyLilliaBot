@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import type { PluginDetailsSource } from '@luckylillia-dev/plugin-sdk/webui'
 import { ChevronDown, Loader2, X } from 'lucide-react'
+import { compareSemver, filterNewerChangelogs, mergeChangelogs } from '@shared/utils/changelog'
 import { Portal } from '../common'
 import { Lightbox, LightboxImage } from '../common/Lightbox'
 import { Markdown } from '../common/Markdown'
@@ -30,6 +31,10 @@ const PluginDetailsDialog: React.FC<{ source: PluginDetailsSource; onClose(): vo
   const error = result?.source === source ? result.error : undefined
   const markdown = details?.markdown?.trim()
   const shots = details?.screenshots ?? source.screenshots ?? []
+  const allChangelogs = mergeChangelogs(source.changelogs, details?.changelogs)
+  const changelogs = source.installedVersion
+    ? filterNewerChangelogs(allChangelogs, source.installedVersion, source.version)
+    : allChangelogs
 
   useEffect(() => {
     let alive = true
@@ -58,10 +63,15 @@ const PluginDetailsDialog: React.FC<{ source: PluginDetailsSource; onClose(): vo
       <div className="fixed inset-0 scrim flex items-center justify-center p-3 sm:p-4" style={{ zIndex: 9000 }}>
         <div role="dialog" aria-modal="true" aria-label={`${source.title} 的详情`} className="glass glass-thick r-window glass-pop w-full max-w-3xl max-h-[85vh] flex flex-col">
           <div className="flex shrink-0 items-start gap-3 p-4 sm:gap-4 sm:p-6 hairline-b">
-            <PluginIcon plugin={{ iconUrl: source.iconUrl, manifest: { icon: source.icon } }} className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl" fill="gradient-primary-br text-white" size={28} />
+            <PluginIcon plugin={{ iconUrl: source.iconUrl, fallbackIconUrl: source.fallbackIconUrl, manifest: { icon: source.icon } }} className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl" fill="gradient-primary-br text-white" size={28} />
             <div className="flex-1 min-w-0">
               <h3 className="text-lg font-semibold text-theme break-words [overflow-wrap:anywhere]">{source.title}</h3>
-              <p className="text-xs text-theme-hint break-all">{source.name}{source.version ? ` · v${source.version}` : ''}</p>
+              <p className="text-xs text-theme-hint break-all">
+                {source.name}
+                {source.installedVersion && source.version && source.installedVersion !== source.version
+                  ? ` · v${source.installedVersion} → v${source.version}`
+                  : source.version ? ` · v${source.version}` : ''}
+              </p>
               {source.author && <p className="text-xs text-theme-secondary mt-1 break-words">作者 <AuthorName author={source.author} /></p>}
             </div>
             <button type="button" title="关闭" aria-label="关闭" onClick={onClose} className="p-2 -m-2 shrink-0 text-theme-hint hover:text-theme transition-colors">
@@ -99,6 +109,38 @@ const PluginDetailsDialog: React.FC<{ source: PluginDetailsSource; onClose(): vo
                   </figure>
                 ))}
               </div>
+            )}
+            {changelogs.length > 0 && (
+              <details open={!markdown} className="group border-t border-theme-divider pt-4">
+                <summary className="flex items-center gap-2 list-none cursor-pointer text-sm text-theme-secondary hover:text-theme [&::-webkit-details-marker]:hidden">
+                  <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
+                  更新日志
+                  <span className="text-xs text-theme-hint">({changelogs.length})</span>
+                </summary>
+                <div className="mt-4 space-y-4">
+                  {changelogs.map(entry => {
+                    const isNewer = source.installedVersion ? compareSemver(entry.version, source.installedVersion) > 0 : false
+                    return (
+                      <div key={entry.version} className="rounded-xl border border-theme-divider bg-black/[0.02] dark:bg-white/[0.03] p-3.5 sm:p-4 space-y-2">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm font-semibold text-theme font-mono">v{entry.version}</span>
+                          {isNewer && (
+                            <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-pink-100 dark:bg-pink-900/40 text-pink-700 dark:text-pink-300">
+                              待更新
+                            </span>
+                          )}
+                          {entry.date && <span className="text-xs text-theme-hint font-mono">{entry.date}</span>}
+                        </div>
+                        <Markdown
+                          source={entry.body}
+                          className="text-sm"
+                          onImage={(url, alt) => setViewing({ images: [{ url, caption: alt || undefined }], index: 0 })}
+                        />
+                      </div>
+                    )
+                  })}
+                </div>
+              </details>
             )}
             {markdown && (
               <details className="group border-t border-theme-divider pt-4">

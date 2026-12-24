@@ -76,6 +76,21 @@ describe('npm directory catalog', () => {
     expect(registry.tarball).toHaveBeenCalledTimes(1)
   })
 
+  it('attaches versioned changelogs when package/changelogs.json is present in the directory archive', async () => {
+    const changelogs = {
+      [plugin.name]: [
+        { version: '1.2.3', date: '2026-12-23', body: '- 新增更新日志展示\n- 修复图标回退' },
+        { version: '1.2.0', body: '- 初始版本' },
+      ],
+    }
+    const { catalog } = fixture([
+      ...files(),
+      { path: 'package/changelogs.json', text: JSON.stringify(changelogs) },
+    ])
+    const entry = (await catalog.load()).get(plugin.name)
+    expect(entry?.changelogs).toEqual(changelogs[plugin.name])
+  })
+
   it('reads the catalog under its old name until it is published as @luckylillia-dev/market', async () => {
     const { registry, document } = fixture(files(), '@luckylillia/market')
     registry.packument.mockImplementation(async (name: string) => {

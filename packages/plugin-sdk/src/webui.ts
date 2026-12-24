@@ -126,11 +126,18 @@ export interface PluginsViewProps {
   showDetails(source: PluginDetailsSource): void
 }
 
+export interface PluginChangelogEntry {
+  version: string
+  date?: string
+  body: string
+}
+
 export interface PluginDetailsContent {
   markdown?: string
   /** URL the markdown's relative image paths resolve against, ending in a slash. */
   base: string
   screenshots: LightboxImage[]
+  changelogs?: readonly PluginChangelogEntry[]
 }
 
 /** A catalog entry ready for display, without another metadata request. */
@@ -161,6 +168,7 @@ export interface PluginUpdateInfo {
   blocked?: string
   deprecated?: string
   error?: string
+  changelogs?: readonly PluginChangelogEntry[]
 }
 
 export interface PluginPackageProgress {
@@ -218,12 +226,18 @@ export interface PluginDetailsSource {
   name: string
   title: string
   version?: string
+  /** Currently installed version when viewing an update candidate. */
+  installedVersion?: string
   description?: string
   author?: { name: string; url?: string; email?: string }
   icon?: string
   iconUrl?: string
+  /** Secondary CDN URL (e.g. jsDelivr GitHub tag) tried when `iconUrl` fails to load. */
+  fallbackIconUrl?: string
   /** Available before the full details load, and if loading fails. */
   screenshots?: LightboxImage[]
+  /** Versioned release notes supplied by the market catalog or package. */
+  changelogs?: readonly PluginChangelogEntry[]
   /** Omit when the caller already has all preview data, such as a market catalog entry. */
   load?(): Promise<PluginDetailsContent>
 }

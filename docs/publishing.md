@@ -91,6 +91,7 @@ my-plugin/
 | `llbot.icon` | 支持的 lucide 图标名，或包内 `.png`、`.jpg`、`.jpeg`、`.gif`、`.webp`、`.svg` 图片 | 建议正方形、至少 96px，插件未运行时变灰 |
 | `llbot.details` | 包内 Markdown 路径 | 展示在详情弹窗默认折叠的「完整说明」中 |
 | `llbot.screenshots` | 路径或 `{ src, caption }` 数组 | 展示在简介之后、完整说明之前，点击可放大 |
+| `CHANGELOG.md`（可选） | 包根目录下的版本变更日志（如 `## [1.2.0] - 2026-12-23`） | 插件市场扫描与本地安装详情都会自动解析并在详情弹窗「更新日志」中展示；包内未附带时市场会回退读取对应 GitHub tag / Release 说明 |
 
 详情弹窗依次展示 `llbot.title`、`description` 简介、截图和默认折叠的「完整说明」。详情 Markdown 支持标题、段落、列表、表格、代码、引用、HTTP(S)/`mailto` 链接及包内相对路径或 HTTP(S) 图片（保留段落内换行，不执行 HTML）；若首个内容块是一级标题会自动省略，避免与主标题重复。
 

@@ -4,7 +4,7 @@ import { pluginIcon } from './meta'
 import { withBase } from '../../utils/base'
 
 interface PluginIconProps {
-  plugin: Pick<PluginStatus, 'iconUrl' | 'manifest'>
+  plugin: Pick<PluginStatus, 'iconUrl' | 'manifest'> & { fallbackIconUrl?: string }
   /** Size and corners of the tile */
   className: string
   /** Fill and color of the tile behind a lucide icon; an image gets a quiet fill instead */
@@ -17,9 +17,11 @@ interface PluginIconProps {
 
 /** A plugin's icon in its tile: the image its package names in `llbot.icon`, else the lucide icon it names. */
 const PluginIcon: React.FC<PluginIconProps> = ({ plugin, className, fill, size, muted }) => {
-  // A broken image falls back to the lucide icon, until the URL changes
-  const [broken, setBroken] = useState<string>()
-  const image = plugin.iconUrl && plugin.iconUrl !== broken ? withBase(plugin.iconUrl) : undefined
+  // Broken URLs fall through primary -> secondary (e.g. jsDelivr npm -> jsDelivr GitHub) -> lucide icon
+  const [broken, setBroken] = useState<string[]>([])
+  const candidate = [plugin.iconUrl, plugin.fallbackIconUrl]
+    .find((url): url is string => !!url && !broken.includes(url))
+  const image = candidate ? withBase(candidate) : undefined
   if (image) {
     return (
       <div className={`flex-shrink-0 overflow-hidden fill-quiet ${className}`}>
@@ -27,7 +29,7 @@ const PluginIcon: React.FC<PluginIconProps> = ({ plugin, className, fill, size, 
           src={image}
           alt=""
           draggable={false}
-          onError={() => setBroken(plugin.iconUrl)}
+          onError={() => candidate && setBroken(prev => prev.includes(candidate) ? prev : [...prev, candidate])}
           className={`w-full h-full object-cover transition-[filter,opacity] ${muted ? 'grayscale opacity-60' : ''}`}
         />
       </div>

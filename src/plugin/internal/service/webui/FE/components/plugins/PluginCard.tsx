@@ -110,6 +110,7 @@ const PluginCard: React.FC<PluginCardProps> = ({
   const categoryLabel = CATEGORIES.find(category => category.key === categoryKey)?.label
   const icon = {
     iconUrl: plugin?.iconUrl ?? (!plugin?.manifest.icon ? catalog?.iconUrl : undefined),
+    fallbackIconUrl: !plugin?.iconUrl && !plugin?.manifest.icon ? catalog?.fallbackIconUrl : undefined,
     manifest: { icon: plugin?.manifest.icon ?? catalog?.icon },
   }
   const canUpdate = !!(packageStatus?.managed && updateInfo?.update && onUpdate)
@@ -257,7 +258,11 @@ const PluginCard: React.FC<PluginCardProps> = ({
               {plugin?.manifest.preview && (
                 <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">开发中</span>
               )}
-              {version && <span className="text-[11px] text-theme-hint font-mono">v{version}</span>}
+              {version && (
+                <span className="text-[11px] text-theme-hint font-mono">
+                  v{version}{updateInfo?.update ? ` → v${updateInfo.update}` : ''}
+                </span>
+              )}
               <span className={`text-[11px] font-medium px-1.5 py-0.5 rounded-full shrink-0 ${state.className}`}>{state.label}</span>
               {categoryLabel && <span className="hidden md:inline text-[11px] text-theme-muted">{categoryLabel}</span>}
               {packageNote && !detail && <span className="hidden lg:inline text-[11px] text-theme-muted truncate">{packageNote}</span>}
@@ -268,7 +273,7 @@ const PluginCard: React.FC<PluginCardProps> = ({
             {plugin && <SlotOutlet name="plugins.card.actions" props={{ plugin }} />}
             {isBusy && installed && !progress && <Loader2 size={15} className="mx-1 animate-spin text-theme-muted" aria-label="正在处理插件" />}
             {canUpdate && (
-              <button type="button" title={`更新到 ${updateInfo!.update}`} aria-label={`${title} 更新到 ${updateInfo!.update}`} disabled={disabled} onClick={onUpdate} className={`${compactButton} text-pink-600 dark:text-pink-400 hover:bg-pink-100 dark:hover:bg-pink-900/30`}>
+              <button type="button" title={`更新到 ${updateInfo!.update}`} aria-label={`${title} 更新到 ${updateInfo!.update}`} aria-haspopup="dialog" disabled={disabled} onClick={onUpdate} className={`${compactButton} text-pink-600 dark:text-pink-400 hover:bg-pink-100 dark:hover:bg-pink-900/30`}>
                 {progress ? <Loader2 size={14} className="animate-spin" /> : <ArrowUpCircle size={14} />}
                 {updateButtonLabel}
               </button>
@@ -337,7 +342,11 @@ const PluginCard: React.FC<PluginCardProps> = ({
               <span className="text-[11px] px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">开发中</span>
             )}
           </div>
-          {version && <p className="text-xs text-theme-hint break-all">v{version}</p>}
+          {version && (
+            <p className="text-xs text-theme-hint font-mono break-all mt-0.5">
+              v{version}{updateInfo?.update ? ` → v${updateInfo.update}` : ''}
+            </p>
+          )}
         </div>
         {primaryControl}
       </div>
@@ -355,7 +364,7 @@ const PluginCard: React.FC<PluginCardProps> = ({
           {plugin && <SlotOutlet name="plugins.card.actions" props={{ plugin }} />}
           {isBusy && installed && !progress && <Loader2 size={16} className="mx-2 animate-spin text-theme-muted" aria-label="正在处理插件" />}
           {canUpdate && (
-            <button type="button" title={`更新到 ${updateInfo!.update}`} aria-label={`${title} 更新到 ${updateInfo!.update}`} disabled={disabled} onClick={onUpdate} className={`${compactButton} text-pink-600 dark:text-pink-400 hover:bg-pink-100 dark:hover:bg-pink-900/30`}>
+            <button type="button" title={`更新到 ${updateInfo!.update}`} aria-label={`${title} 更新到 ${updateInfo!.update}`} aria-haspopup="dialog" disabled={disabled} onClick={onUpdate} className={`${compactButton} text-pink-600 dark:text-pink-400 hover:bg-pink-100 dark:hover:bg-pink-900/30`}>
               {progress ? <Loader2 size={15} className="animate-spin" /> : <ArrowUpCircle size={15} />}
               {updateButtonLabel}
             </button>

@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { lstat, mkdir, readFile, readdir, readlink, realpath, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, readdir, readlink, realpath, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import net, { type AddressInfo } from 'node:net'
 import { hostname } from 'node:os'
 import path from 'node:path'
@@ -45,13 +45,25 @@ export interface SharedPackageResult {
   entries?: string[]
 }
 
-interface Peer { id: string; instance: string; pid: number; host: string; environment: string; port: number; secret: string }
+interface Peer {
+  id: string
+  instance: string
+  pid: number
+  host: string
+  environment: string
+  port: number
+  secret: string
+  /** Heartbeat refresh interval in ms; present when this peer periodically updates its peer file mtime. */
+  heartbeat?: number
+}
 interface Pending { change: SharedPackageChange; applied: boolean; peers: Peer[] }
 interface Call { secret: string; action: 'ping' | 'prepare' | 'finish'; change?: SharedPackageChange; applied?: boolean }
 
 const STATE = '.llbot-packages'
 const WAIT = 120_000
 const RPC_TIMEOUT = 30_000
+const HEARTBEAT_INTERVAL = 15_000
+const HEARTBEAT_TTL_MULTIPLIER = 4
 
 /** Node IPC transport used when this instance runs under llbot-manager.js */
 export function createProcessIpc(): SharedPackagesIpc | undefined {
@@ -262,6 +274,7 @@ export class SharedPackages {
   private server?: net.Server
   private peer?: Peer
   private readonly ipc?: SharedPackagesIpc
+  private readonly heartbeatInterval: number
   private disposeRpc?: () => void
   private timer?: NodeJS.Timeout
   private closing = false
@@ -278,8 +291,11 @@ export class SharedPackages {
     warn(error: unknown): void
     /** Optional manager IPC transport; auto-detected when LLBOT_MANAGED=1. Pass null to force peer-file TCP mode. */
     ipc?: SharedPackagesIpc | null
+    /** Override peer-file heartbeat interval in ms (defaults to 15s). */
+    heartbeatInterval?: number
   }) {
     this.ipc = options.ipc === null ? undefined : (options.ipc ?? createProcessIpc())
+    this.heartbeatInterval = options.heartbeatInterval ?? HEARTBEAT_INTERVAL
   }
 
   async initialize(task: () => Promise<void>): Promise<void> {
@@ -311,8 +327,16 @@ export class SharedPackages {
         this.server!.listen({ host: '127.0.0.1', port: 0 }, resolve)
       })
       this.server.unref()
-      this.peer = { id: this.id, secret: this.secret, instance: this.options.instance, pid: process.pid, host: hostname(), environment: this.environment,
-        port: (this.server.address() as AddressInfo).port }
+      this.peer = {
+        id: this.id,
+        secret: this.secret,
+        instance: this.options.instance,
+        pid: process.pid,
+        host: hostname(),
+        environment: this.environment,
+        port: (this.server.address() as AddressInfo).port,
+        heartbeat: this.heartbeatInterval,
+      }
     }
     // Deduplicate the rare Unix semaphore collision and use one total lock ordering across services.
     const lockRoots = [...new Map(this.roots.map(root => [semaphore(root), root])).entries()].sort(([a], [b]) => String(a).localeCompare(String(b))).map(([, root]) => root)
@@ -352,15 +376,22 @@ export class SharedPackages {
       await task()
     }
     try { await enter(0) } catch (error) { await this.close(); throw error }
+    let lastHeartbeat = Date.now()
+    const tickInterval = Math.min(1000, Math.max(20, this.heartbeatInterval))
     this.timer = setInterval(() => {
       if (this.closing) return
+      const now = Date.now()
+      if (this.peer && now - lastHeartbeat >= this.heartbeatInterval) {
+        lastHeartbeat = now
+        void this.touchPeerFiles().catch(() => {})
+      }
       for (const root of this.roots) {
         if (this.readonlyRoots.has(root)) continue
         if (!existsSync(path.join(root, STATE, 'pending.json'))) continue
         // Never resume on a timeout alone: only the kernel can release the writer's lock.
         void withPackageRootLock(root, () => this.recover(root), 0).catch(() => {})
       }
-    }, 1000)
+    }, tickInterval)
     this.timer.unref()
   }
 
@@ -478,20 +509,40 @@ export class SharedPackages {
     return files
   }
 
+  private async touchPeerFiles() {
+    if (this.closing || !this.peer) return
+    const now = new Date()
+    await Promise.all(this.roots.flatMap(root => {
+      const files = [path.join(localPeerDirectory(root), `${this.id}.json`)]
+      if (!this.readonlyRoots.has(root)) files.push(path.join(root, STATE, 'peers', `${this.id}.json`))
+      return files.map(file => utimes(file, now, now).catch(() => {}))
+    }))
+  }
+
+  private async isForeignPeerStale(peer: Peer, file: string): Promise<boolean> {
+    if (typeof peer.heartbeat !== 'number' || !Number.isFinite(peer.heartbeat) || peer.heartbeat <= 0) return false
+    const info = await stat(file).catch(() => undefined)
+    if (!info) return false
+    return Date.now() - info.mtimeMs > peer.heartbeat * HEARTBEAT_TTL_MULTIPLIER
+  }
+
   private async removePeerFiles(root: string, id: string, file?: string) {
     if (file) await rm(file, { force: true }).catch(() => {})
     await rm(path.join(localPeerDirectory(root), `${id}.json`), { force: true }).catch(() => {})
     await rm(path.join(root, STATE, 'peers', `${id}.json`), { force: true }).catch(() => {})
   }
 
-  /** Fast local cleanup for peers whose OS process is already gone, avoiding stale file buildup across restarts. */
+  /** Fast local cleanup for peers whose OS process is already gone or whose cross-host heartbeat expired. */
   private async pruneExitedPeers(root: string) {
     const seen = new Set<string>()
     for (const file of await this.peerFiles(root)) {
       const peer = await json<Peer>(file).catch(() => undefined)
       if (!peer || peer.id === this.id || seen.has(peer.id)) continue
       seen.add(peer.id)
-      if (peer.host !== hostname() || peer.environment !== this.environment) continue
+      if (peer.host !== hostname() || peer.environment !== this.environment) {
+        if (await this.isForeignPeerStale(peer, file)) await this.removePeerFiles(root, peer.id, file)
+        continue
+      }
       if (!isProcessAlive(peer.pid)) await this.removePeerFiles(root, peer.id, file)
     }
   }
@@ -505,8 +556,18 @@ export class SharedPackages {
       if (seen.has(peer.id)) continue
       seen.add(peer.id)
       if (peer.host !== hostname() || peer.environment !== this.environment) {
+        if (await this.isForeignPeerStale(peer, file)) {
+          await this.removePeerFiles(root, peer.id, file)
+          continue
+        }
         // A different container/host has a different kernel semaphore. Its absence cannot be proven here.
-        throw new Error('插件目录仍登记了其他主机的实例；请停止原环境并清理其登记后重试，跨容器请使用独立插件目录')
+        const hint = typeof peer.heartbeat === 'number' && Number.isFinite(peer.heartbeat) && peer.heartbeat > 0
+          ? `可等待约 ${Math.ceil((peer.heartbeat * HEARTBEAT_TTL_MULTIPLIER) / 1000)} 秒自动清理，或手动删除登记文件 ${file} 后重试`
+          : `请删除登记文件 ${file} 后重试`
+        throw new Error(
+          `插件目录仍登记了其他主机的实例 ${peer.instance}（host=${peer.host}, pid=${peer.pid}）；`
+          + `若原容器/环境已停止，${hint}；跨容器同时运行请使用独立插件目录`,
+        )
       }
       if (!isProcessAlive(peer.pid)) {
         await this.removePeerFiles(root, peer.id, file)

@@ -14,9 +14,10 @@ import PluginCard from './PluginCard'
 import { findConflicts, pluginDescription, pluginTitle } from './meta'
 import { CATEGORIES, pageNumbers, paginate, type OriginFilter, type StatusFilter } from './listing'
 import { usePluginCatalog, type CatalogSource } from './catalog'
-import { filterPluginItems, isInstalled, itemCategory, itemName, mergePluginItems, planPluginJump, type PluginFilters, type PluginListItem } from './unifiedListing'
+import { applyUpdatesOnlyFilter, filterPluginItems, isInstalled, isItemUpdatable, itemCategory, itemName, mergePluginItems, planPluginJump, type PluginFilters, type PluginListItem } from './unifiedListing'
 import PluginConfigDialog from './PluginConfigDialog'
 import PluginDetailsDialog from './PluginDetailsDialog'
+import PluginUpdateDialog, { type PluginUpdatePrompt } from './PluginUpdateDialog'
 import LocalInstallDialog, { type LocalInstalledPlugin } from './LocalInstallDialog'
 import { catalogInstallToast, planLocalInstallAction, requiresTrustPrompt, selectScannedEnableTargets } from './postInstall'
 import TrustDialog from './TrustDialog'
@@ -66,6 +67,7 @@ const PluginsPage: React.FC = () => {
   const [editing, setEditing] = useState<PluginStatus | null>(null)
   const [detailsOf, setDetailsOf] = useState<PluginDetailsSource | null>(null)
   const closeDetails = useCallback(() => setDetailsOf(null), [])
+  const [updatingPlugin, setUpdatingPlugin] = useState<PluginUpdatePrompt | null>(null)
   const [trustQueue, setTrustQueue] = useState<TrustPrompt[]>([])
   const trusting = trustQueue[0] ?? null
   const [view, setView] = useState<View>(loadView)
@@ -106,7 +108,11 @@ const PluginsPage: React.FC = () => {
   const catalogLoading = view.installation !== 'installed' && catalog.available && (!catalog.sources.length || catalog.sources.some(source => source.state.loading || (!source.state.items && !source.state.error)))
   const checking = catalog.sources.some(source => source.state.checking || source.state.loadingInstalled)
   const packageBusy = catalog.sources.some(source => source.state.busy.length > 0)
-  const updateCount = new Set(allItems.filter(item => item.updateInfo?.update).map(itemName)).size
+  const totalUpdateCount = new Set(allItems.filter(isItemUpdatable).map(itemName)).size
+  const matchingUpdateCount = new Set(filterPluginItems(allItems, { ...view, updatesOnly: true }).map(itemName)).size
+  const updateBadge = totalUpdateCount > 0
+    ? matchingUpdateCount !== totalUpdateCount ? ` (${matchingUpdateCount}/${totalUpdateCount})` : ` (${totalUpdateCount})`
+    : ''
   const { items, page, pages } = paginate(shown, view.page, pageSize)
   const jumpToPlugin = useCallback((name: string) => {
     setItemOrder([])
@@ -299,17 +305,41 @@ const PluginsPage: React.FC = () => {
       onConfigure={gear.open} configureLabel={gear.label}
       onReload={plugin ? () => { void reload(plugin) } : undefined}
       onInstall={(!isInstalled(item) || (plugin?.state === 'missing' && !packageStatus)) && entry && ready ? () => { void installFromCatalog(source!, entry, plugin?.state === 'missing') } : undefined}
-      onUpdate={packageStatus?.managed && updateInfo?.update && ready ? () => { void packageAction(() => source!.state.update(name)) } : undefined}
+      onUpdate={packageStatus?.managed && updateInfo?.update && ready ? () => {
+        const changelogs = updateInfo.changelogs?.length
+          ? [...updateInfo.changelogs, ...(entry?.changelogs ?? [])]
+          : entry?.changelogs
+        setUpdatingPlugin({
+          name,
+          title: (plugin && pluginTitle(plugin)) ?? packageStatus.title ?? entry?.title ?? name,
+          installedVersion: plugin?.version ?? packageStatus.version,
+          targetVersion: updateInfo.update!,
+          icon: plugin?.manifest.icon ?? entry?.icon,
+          iconUrl: plugin?.iconUrl ?? (!plugin?.manifest.icon ? entry?.iconUrl : undefined),
+          fallbackIconUrl: !plugin?.iconUrl && !plugin?.manifest.icon ? entry?.fallbackIconUrl : undefined,
+          repository: plugin?.repository ?? entry?.repository,
+          changelogs,
+          onConfirm: () => { void packageAction(() => source!.state.update(name)) },
+        })
+      } : undefined}
       onUninstall={plugin?.state === 'missing' && !plugin.builtin && !plugin.core
         ? keepConfig => { void removeMissing(plugin, keepConfig) }
         : plugin?.removal && !plugin.builtin && !plugin.core ? keepConfig => { void uninstall(plugin, keepConfig) }
           : packageStatus?.managed && !packageStatus.builtin && ready ? keepConfig => { void packageAction(() => source!.state.uninstall(name, { keepConfig })) } : undefined}
-      onDetails={() => setDetailsOf(plugin ? {
-        name: plugin.packageName ?? plugin.name, title: pluginTitle(plugin), version: plugin.version,
-        description: pluginDescription(plugin) ?? entry?.description, author: plugin.author ?? entry?.author,
-        icon: plugin.manifest.icon, iconUrl: plugin.iconUrl ?? entry?.iconUrl,
-        screenshots: entry?.screenshots, load: plugin.hasDetails ? () => getPluginDetails(plugin.id) : undefined,
-      } : entry ?? { name, title: packageStatus?.title ?? name, version: packageStatus?.version, description: packageStatus?.description })}
+      onDetails={() => {
+        const changelogs = updateInfo?.changelogs?.length
+          ? [...updateInfo.changelogs, ...(entry?.changelogs ?? [])]
+          : entry?.changelogs
+        const installedVersion = plugin?.version ?? packageStatus?.version
+        setDetailsOf(plugin ? {
+          name: plugin.packageName ?? plugin.name, title: pluginTitle(plugin), version: entry?.version ?? plugin.version,
+          installedVersion,
+          description: pluginDescription(plugin) ?? entry?.description, author: plugin.author ?? entry?.author,
+          icon: plugin.manifest.icon, iconUrl: plugin.iconUrl ?? entry?.iconUrl, fallbackIconUrl: !plugin.iconUrl ? entry?.fallbackIconUrl : undefined,
+          screenshots: entry?.screenshots, changelogs,
+          load: plugin.hasDetails ? () => getPluginDetails(plugin.id) : undefined,
+        } : entry ? { ...entry, installedVersion, changelogs } : { name, title: packageStatus?.title ?? name, version: packageStatus?.version, installedVersion, description: packageStatus?.description, changelogs })
+      }}
     />
   }
   const clearFilters = () => update({ ...DEFAULT_VIEW, installation: view.installation })
@@ -390,7 +420,7 @@ const PluginsPage: React.FC = () => {
                 <input value={view.search} onChange={e => update({ search: e.target.value })} placeholder="搜索名称、包名或作者" aria-label="搜索插件" className="input-field pl-10 pr-10" />
                 {view.search && <button type="button" onClick={() => update({ search: '' })} title="清除搜索" className="absolute right-3 top-1/2 -translate-y-1/2 text-theme-hint hover:text-theme"><X size={16} /></button>}
               </div>
-              {view.installation !== 'uninstalled' && catalog.available && <label className="inline-flex shrink-0 items-center gap-1.5 px-1 text-xs text-theme-secondary"><input type="checkbox" checked={view.updatesOnly} onChange={event => update({ updatesOnly: event.target.checked })} className="accent-pink-500" />只看可更新{updateCount > 0 && ` (${updateCount})`}</label>}
+              {view.installation !== 'uninstalled' && catalog.available && <label className="inline-flex shrink-0 items-center gap-1.5 px-1 text-xs text-theme-secondary"><input type="checkbox" checked={view.updatesOnly} onChange={event => update(applyUpdatesOnlyFilter(allItems, view, event.target.checked))} className="accent-pink-500" />只看可更新{updateBadge}</label>}
             </div>
           </div>
           {listError && <div role="alert" className="card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 text-sm"><p className="flex-1 min-w-0 text-red-500 break-words [overflow-wrap:anywhere]">加载已安装插件失败：{listError}</p><button type="button" onClick={() => void refresh()} className="btn-glass self-end sm:self-auto whitespace-nowrap shrink-0">重试</button></div>}
@@ -407,7 +437,7 @@ const PluginsPage: React.FC = () => {
                   ? <div className="card divide-y divide-theme-divider overflow-hidden">{items.map(card)}</div>
                   : <div className="grid grid-cols-1 md:grid-cols-2 gap-4">{items.map(card)}</div>
               ) : !catalogLoading && (view.installation === 'installed' || !catalog.available || (catalogLoaded && !catalog.sources.some(source => source.state.error))) && (
-                <div className="card p-10 text-center"><Puzzle size={36} className="mx-auto text-theme-hint mb-3" /><p className="text-sm text-theme-secondary">{view.updatesOnly ? '暂无可更新的插件' : filtered ? '没有符合条件的插件' : view.installation === 'uninstalled' ? '当前目录没有未安装的插件' : '暂无插件'}</p>
+                <div className="card p-10 text-center"><Puzzle size={36} className="mx-auto text-theme-hint mb-3" /><p className="text-sm text-theme-secondary">{view.updatesOnly ? (totalUpdateCount > 0 ? '当前筛选条件下没有可更新的插件' : '暂无可更新的插件') : filtered ? '没有符合条件的插件' : view.installation === 'uninstalled' ? '当前目录没有未安装的插件' : '暂无插件'}</p>
                   {filtered && <div className="mt-4 flex flex-wrap justify-center gap-2">
                     {canSearchAll && <button type="button" onClick={searchAll} className="btn-primary text-sm">在全部插件中搜索</button>}
                     <button type="button" onClick={clearFilters} className="btn-glass text-sm">清除筛选</button>
@@ -444,6 +474,7 @@ const PluginsPage: React.FC = () => {
           }}
         />
       )}
+      {updatingPlugin && <PluginUpdateDialog prompt={updatingPlugin} onClose={() => setUpdatingPlugin(null)} />}
       {detailsOf && <PluginDetailsDialog source={detailsOf} onClose={closeDetails} />}
       {editing && <PluginConfigDialog plugin={editing} plugins={plugins ?? []} removable={(countByName.get(editing.name) ?? 0) > 1} onClose={() => setEditing(null)} />}
     </div>

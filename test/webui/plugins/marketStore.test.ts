@@ -32,13 +32,30 @@ describe('market update state', () => {
 
   const updateCalls = (api: ReturnType<typeof vi.fn>) => api.mock.calls.filter(([path]) => path.endsWith('/updates')).length
 
-  it('uses the default icon and no remote previews for GitHub entries without fetching package metadata', async () => {
-    api.mockResolvedValue([{ name: 'github-plugin', title: 'GitHub plugin', version: '1.0.6', description: '简介',
-      github: { tag: 'v1.0.6', asset: 'plugin.tgz', integrity: 'sha512-example' },
-      icon: 'assets/icon.svg', screenshots: ['assets/screen.png'] }])
+  it('uses the default icon and no remote previews for GitHub entries without repository, and resolves /gh/ URLs when repository is present', async () => {
+    api.mockResolvedValue([
+      {
+        name: 'github-no-repo', title: 'No Repo', version: '1.0.6', description: '简介',
+        github: { tag: 'v1.0.6', asset: 'plugin.tgz', integrity: 'sha512-example' },
+        icon: 'assets/icon.svg', screenshots: ['assets/screen.png'],
+      },
+      {
+        name: '@luckylillia-dev/plugin-nt-protocol', title: 'NTQQ 协议', version: '1.3.0', description: 'NTQQ',
+        repository: 'https://github.com/linyuchen/lucky-lillia-plugin-ntqq-protocol',
+        github: { tag: 'v1.3.0', asset: 'plugin.tgz', integrity: 'sha512-example' },
+        icon: 'assets/icon.svg', screenshots: ['assets/screen.png'],
+        changelogs: [{ version: '1.3.0', date: '2026-12-21', body: '- 支持 SDK 1.3.0' }],
+      },
+    ])
     await store.loadCatalog()
-    expect(store.catalog?.[0]).toMatchObject({ name: 'github-plugin', description: '简介', screenshots: [] })
+    expect(store.catalog?.[0]).toMatchObject({ name: 'github-no-repo', description: '简介', screenshots: [] })
     expect(store.catalog?.[0].iconUrl).toBeUndefined()
+    expect(store.catalog?.[1]).toMatchObject({
+      name: '@luckylillia-dev/plugin-nt-protocol',
+      iconUrl: 'https://cdn.jsdelivr.net/gh/linyuchen/lucky-lillia-plugin-ntqq-protocol@v1.3.0/assets/icon.svg',
+      screenshots: [{ url: 'https://cdn.jsdelivr.net/gh/linyuchen/lucky-lillia-plugin-ntqq-protocol@v1.3.0/assets/screen.png' }],
+      changelogs: [{ version: '1.3.0', date: '2026-12-21', body: '- 支持 SDK 1.3.0' }],
+    })
     expect(api.mock.calls).toEqual([['/api/market/catalog']])
   })
 
@@ -197,6 +214,7 @@ describe('market update state', () => {
       name: 'example', title: '示例', version: '1.2.3', description: '简介', category: 'tool',
       author: { name: '作者' }, repository: 'https://github.com/test/example', builtin: undefined,
       iconUrl: 'https://cdn.jsdelivr.net/npm/example@1.2.3/images/icon.png',
+      fallbackIconUrl: 'https://cdn.jsdelivr.net/gh/test/example@v1.2.3/images/icon.png',
       screenshots: [{ url: 'https://cdn.jsdelivr.net/npm/example@1.2.3/images/demo.png', caption: '演示' }],
     }])
     await store.loadCatalog()
@@ -269,5 +287,37 @@ describe('market update state', () => {
 
     unsubscribe()
     expect(stopEvents).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps other packages update info visible while reconciling an updated package and cancelling in-flight checks', async () => {
+    const twoInstalled: InstalledPackage[] = [
+      { name: 'alpha', version: '1.0.0', managed: true, root: '/plugins/alpha' },
+      { name: 'beta', version: '1.0.0', managed: true, root: '/plugins/beta' },
+    ]
+    const twoUpdates = {
+      alpha: { latest: '2.0.0', update: '2.0.0' },
+      beta: { latest: '1.5.0', update: '1.5.0' },
+    }
+    api.mockImplementation(async (path: string) => path.endsWith('/installed') ? twoInstalled : twoUpdates)
+    await store.refresh()
+    expect(store.updates).toEqual(twoUpdates)
+
+    // Cancelling an in-flight check preserves the displayed updates instead of blanking them out
+    const inflight = pending<Record<string, UpdateInfo>>()
+    api.mockImplementationOnce(() => inflight.promise)
+    const check = store.checkUpdates(true)
+    store.cancelPendingUpdateCheck()
+    inflight.resolve({})
+    await check
+    expect(store.updates).toEqual(twoUpdates)
+    expect(store.checkedAt).toBe(0)
+
+    // Once alpha upgrades to 2.0.0, loadInstalled drops alpha's stale update while keeping beta visible
+    api.mockImplementation(async (path: string) => path.endsWith('/installed')
+      ? [{ ...twoInstalled[0], version: '2.0.0' }, twoInstalled[1]]
+      : { alpha: { latest: '2.0.0' }, beta: { latest: '1.5.0', update: '1.5.0' } })
+    await store.loadInstalled()
+    expect(store.updates).toEqual({ beta: { latest: '1.5.0', update: '1.5.0' } })
+    expect(store.checkedAt).toBe(0)
   })
 })

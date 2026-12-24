@@ -205,6 +205,155 @@ describe('decodeDispatch', () => {
     expect(bot.passive.pick('G1')?.id).toBe('EV3')
   })
 
+  it('decodes direct forward messages (message_type 102) with inline image/video/file URLs into <message forward>', () => {
+    const bot = host()
+    const event = decodeDispatch(bot, dispatch('GROUP_MESSAGE_CREATE', groupMessage({
+      id: 'ROBOT1.0_fwd1',
+      message_type: 102,
+      content: [
+        '[群聊的聊天记录]',
+        '=== 消息 1 ===',
+        '[消息内容] 兄弟们',
+        '[发送者] QQ用户',
+        '',
+        '=== 消息 2 ===',
+        '[消息内容] <faceType=6,faceId="0",ext="eyJ0ZXh0IjoiIn0=">',
+        '[发送者] QQ用户',
+        '[附件1] 类型:图片 文件名:a.jpg 尺寸:1966x2622 大小:461.7KB URL:https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=IMG1&spec=0',
+        '',
+        '=== 消息 3 ===',
+        '[发送者] 小明',
+        '[附件1] 类型:视频 文件名:clip.mp4 URL:https://multimedia.nt.qq.com.cn/download?fileid=VID1',
+      ].join('\n'),
+    })))
+    const elements = h.parse(event?.message?.content ?? '')
+    expect(elements).toHaveLength(1)
+    expect(elements[0].type).toBe('message')
+    expect(elements[0].attrs.forward).toBe(true)
+    expect(elements[0].children).toHaveLength(3)
+    expect(elements[0].children[0].toString()).toBe('<message><author name="QQ用户"/>兄弟们</message>')
+    expect(elements[0].children[1].toString()).toBe(
+      '<message><author name="QQ用户"/><img width="1966" height="2622" src="https://multimedia.nt.qq.com.cn/download?appid=1407&amp;fileid=IMG1&amp;spec=0"/></message>',
+    )
+    expect(elements[0].children[2].toString()).toBe(
+      '<message><author name="小明"/><video src="https://multimedia.nt.qq.com.cn/download?fileid=VID1"/></message>',
+    )
+  })
+
+  it('decodes quoted forward messages (message_type 103) without truncating [关联消息] or losing image URLs', () => {
+    const bot = host()
+    const event = decodeDispatch(bot, dispatch('GROUP_MESSAGE_CREATE', groupMessage({
+      id: 'ROBOT1.0_qfwd1',
+      content: ' <@BOTOPENID> 看看图里是什么',
+      mentions: [{ id: 'BOTOPENID', member_openid: 'BOTOPENID', is_you: true, username: 'Claude', bot: true }],
+      message_type: 103,
+      message_scene: { ext: ['msg_idx=REFIDX_qfwd1', 'ref_msg_idx=TMP_fwd_uuid'] },
+      msg_elements: [{
+        content: [
+          '=== 消息 1 ===',
+          '[消息内容] [群聊的聊天记录]',
+          '[消息类型] 引用消息',
+          '[关联消息]',
+          '--- 第1条 ---',
+          '    [消息内容] 你们猜我在酒柜里找到了什么',
+          '    [发送者] QQ用户',
+          '--- 第2条 ---',
+          '    [发送者] QQ用户',
+          '    [附件1] 类型:图片 文件名:p1.jpg 尺寸:1966x2622 大小:461.7KB URL:https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=IMG_Q1&spec=0',
+          '--- 第3条 ---',
+          '    [消息内容] 还有一张',
+          '    [发送者] QQ用户',
+          '    [附件1] 类型:图片 文件名:p2.jpg 尺寸:300x300 大小:19.2KB URL:https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=IMG_Q2&spec=0',
+          '    [关联消息]',
+          '    --- 第1条 ---',
+          '        [消息内容] [图片]',
+          '        [消息类型] 引用消息',
+        ].join('\n'),
+      }],
+    })))
+    const elements = h.parse(event?.message?.content ?? '')
+    expect(elements[0].type).toBe('quote')
+    const forward = elements[0].children.find(el => el.type === 'message' && el.attrs.forward)
+    expect(forward).toBeDefined()
+    expect(forward!.children).toHaveLength(3)
+    const imgs: h[] = []
+    const collect = (list: h[]) => {
+      for (const el of list) {
+        if (el.type === 'img') imgs.push(el)
+        else collect(el.children)
+      }
+    }
+    collect(forward!.children)
+    expect(imgs.map(img => img.attrs.src)).toEqual([
+      'https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=IMG_Q1&spec=0',
+      'https://multimedia.nt.qq.com.cn/download?appid=1407&fileid=IMG_Q2&spec=0',
+    ])
+    expect(imgs[0].attrs.width).toBe('1966')
+    expect(imgs[0].attrs.height).toBe('2622')
+  })
+
+  it('decodes market faces with empty faceId to readable text and drops empty faceType=6 placeholder', () => {
+    const bot = host()
+    const market = decodeDispatch(bot, dispatch('GROUP_MESSAGE_CREATE', groupMessage({
+      id: 'ROBOT1.0_mf1',
+      content: '<faceType=4,faceId="",ext="eyJ0ZXh0IjoiW+aRuOaRuOWwj+iEuF0ifQ==">',
+    })))
+    expect(market?.message?.content).toBe('[摸摸小脸]')
+
+    const stickerPlaceholder = decodeDispatch(bot, dispatch('GROUP_MESSAGE_CREATE', groupMessage({
+      id: 'ROBOT1.0_mf2',
+      content: '<faceType=6,faceId="0",ext="eyJ0ZXh0IjoiIn0=">',
+      attachments: [{ url: 'https://multimedia.nt.qq.com.cn/a.png', content_type: 'image/png', width: 240, height: 240 }],
+    })))
+    expect(stickerPlaceholder?.message?.content).toBe('<img width="240" height="240" src="https://multimedia.nt.qq.com.cn/a.png"/>')
+  })
+
+  it('recursively decodes multi-level nested forward messages (message_type 102 and 103)', () => {
+    const bot = host()
+    const nestedContent = [
+      '[群聊的聊天记录]',
+      '=== 消息 1 ===',
+      '[消息内容] [群聊的聊天记录]',
+      '[发送者] 特大的球哥',
+      '[消息类型] 合并转发消息',
+      '[关联消息]',
+      '--- 第1条 ---',
+      '    [消息内容] 汉化组发力了',
+      '    [发送者] QQ用户',
+      '--- 第2条 ---',
+      '    [消息内容] [群聊的聊天记录]',
+      '    [发送者] QQ用户',
+      '    [消息类型] 合并转发消息',
+      '    [关联消息]',
+      '    --- 第1条 ---',
+      '        [消息内容] 我得让所有人看到',
+      '        [发送者] QQ用户',
+      '    --- 第2条 ---',
+      '        [发送者] QQ用户',
+      '        [附件1] 类型:图片 文件名:deep.jpg 尺寸:498x512 大小:19.4KB URL:https://multimedia.nt.qq.com.cn/download?fileid=DEEP1',
+    ].join('\n')
+
+    const event = decodeDispatch(bot, dispatch('GROUP_MESSAGE_CREATE', groupMessage({
+      id: 'ROBOT1.0_nested1',
+      message_type: 102,
+      content: nestedContent,
+    })))
+    const root = h.parse(event?.message?.content ?? '')[0]
+    expect(root.type).toBe('message')
+    expect(root.attrs.forward).toBe(true)
+    const level1Node = root.children[0]
+    expect(level1Node.children.find(c => c.type === 'author')?.attrs.name).toBe('特大的球哥')
+    const level2Fwd = level1Node.children.find(c => c.type === 'message' && c.attrs.forward)!
+    expect(level2Fwd).toBeDefined()
+    expect(level2Fwd.children).toHaveLength(2)
+    expect(level2Fwd.children[0].toString()).toContain('汉化组发力了')
+    const level3Fwd = level2Fwd.children[1].children.find(c => c.type === 'message' && c.attrs.forward)!
+    expect(level3Fwd).toBeDefined()
+    expect(level3Fwd.children).toHaveLength(2)
+    expect(level3Fwd.children[0].toString()).toContain('我得让所有人看到')
+    expect(level3Fwd.children[1].toString()).toContain('fileid=DEEP1')
+  })
+
   it('ignores events it does not handle', () => {
     expect(decodeDispatch(host(), dispatch('GUILD_CREATE', {}))).toBeUndefined()
   })

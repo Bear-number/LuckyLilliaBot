@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PluginCatalogItem, PluginCatalogState, PluginInstalledPackage } from '@luckylillia-dev/plugin-sdk/webui'
 import type { CatalogSource } from '@/plugin/internal/service/webui/FE/components/plugins/catalog'
 import {
-  filterPluginItems, isInstalled, itemBuiltin, itemCategory, itemName, mergePluginItems, planPluginJump, type PluginFilters,
+  applyUpdatesOnlyFilter, filterPluginItems, isInstalled, itemBuiltin, itemCategory, itemName, mergePluginItems, planPluginJump, type PluginFilters,
 } from '@/plugin/internal/service/webui/FE/components/plugins/unifiedListing'
 import type { PluginStatus } from '@/plugin/internal/service/webui/FE/types/plugins'
 
@@ -248,5 +248,55 @@ describe('unified plugin list', () => {
     })
 
     expect(planPluginJump(allItems, filters, 'missing-plugin', 12)).toBeNull()
+  })
+
+  it('relaxes conflicting filters when enabling updatesOnly would hide all available updates', () => {
+    const items = mergePluginItems([
+      plugin('disabled-chat', { disabled: true, state: 'disposed', manifest: { category: 'chat' } }),
+      plugin('enabled-tool', { manifest: { category: 'tool' } }),
+    ], [source({
+      installed: [installed('disabled-chat'), installed('enabled-tool')],
+      updates: { 'disabled-chat': { update: '2.0.0' } },
+    })])
+
+    // Already matches under current filters -> preserve them
+    expect(applyUpdatesOnlyFilter(items, { ...filters, origin: 'third-party', status: 'disabled', category: 'chat' }, true)).toEqual({
+      ...filters, origin: 'third-party', status: 'disabled', category: 'chat', updatesOnly: true,
+    })
+
+    // Search + category + status hide the only updatable plugin -> relax only what conflicts, preserving compatible origin
+    expect(applyUpdatesOnlyFilter(items, {
+      installation: 'installed', origin: 'third-party', status: 'enabled', category: 'tool', search: 'harness', updatesOnly: false,
+    }, true)).toEqual({
+      installation: 'installed', origin: 'third-party', status: 'all', category: 'all', search: '', updatesOnly: true,
+    })
+
+    // Disabling updatesOnly leaves all other filters intact
+    expect(applyUpdatesOnlyFilter(items, { ...filters, status: 'enabled', updatesOnly: true }, false)).toEqual({
+      ...filters, status: 'enabled', updatesOnly: false,
+    })
+
+    // When no updates exist anywhere, do not clear user filters
+    const noUpdates = mergePluginItems([plugin('enabled-tool', { manifest: { category: 'tool' } })], [])
+    expect(applyUpdatesOnlyFilter(noUpdates, { ...filters, search: 'tool', status: 'enabled' }, true)).toEqual({
+      ...filters, search: 'tool', status: 'enabled', updatesOnly: true,
+    })
+  })
+
+  it('keeps installed packages with active update progress visible in updatesOnly even before update info loads', () => {
+    const items = mergePluginItems([
+      plugin('updating-pkg', { manifest: { category: 'tool' } }),
+      plugin('idle-pkg', { manifest: { category: 'tool' } }),
+    ], [source({
+      installed: [installed('updating-pkg'), installed('idle-pkg')],
+      items: [entry('installing-new', { category: 'tool' })],
+      updates: null,
+      busy: ['updating-pkg', 'installing-new'],
+      progress: {
+        'updating-pkg': { phase: 'downloading', detail: '正在下载…', percent: 45 },
+        'installing-new': { phase: 'downloading', detail: '正在下载…', percent: 20 },
+      },
+    })])
+    expect(filterPluginItems(items, { ...filters, updatesOnly: true }).map(itemName)).toEqual(['updating-pkg'])
   })
 })

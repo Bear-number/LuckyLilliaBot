@@ -63,6 +63,8 @@ export interface PluginPackage {
   iconFile?: string
   /** `llbot.details`, the same way */
   detailsFile?: string
+  /** Optional `CHANGELOG.md` (or `llbot.changelog`), relative to root with forward slashes */
+  changelogFile?: string
   /** The images of `llbot.screenshots` that are there */
   screenshots: PluginScreenshot[]
   warnings: string[]
@@ -126,7 +128,10 @@ export async function readPluginPackage(dir: string): Promise<PluginPackage | un
     else if (!existsSync(file)) warnings.push(`llbot.webui ${pkg.llbot.webui} does not exist`)
     else webui = file
   }
-  const { icon, details } = pkg.llbot
+  const { icon, details, changelog } = pkg.llbot
+  const detectedChangelog = changelog !== undefined
+    ? packageFile(root, changelog, 'llbot.changelog', warnings, ['.md', '.markdown', '.txt'])
+    : ['CHANGELOG.md', 'changelog.md'].find(candidate => existsSync(path.join(root, candidate)))
   const name = currentPackageName(pkg.name)
   return {
     name,
@@ -147,6 +152,7 @@ export async function readPluginPackage(dir: string): Promise<PluginPackage | un
     webui,
     iconFile: typeof icon === 'string' && isImagePath(icon) ? packageFile(root, icon, 'llbot.icon', warnings) : undefined,
     detailsFile: details === undefined ? undefined : packageFile(root, details, 'llbot.details', warnings, ['.md', '.markdown']),
+    ...(detectedChangelog ? { changelogFile: detectedChangelog } : {}),
     screenshots: normalizeScreenshots(root, pkg.llbot.screenshots, warnings),
     warnings,
   }

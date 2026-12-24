@@ -99,7 +99,7 @@ async function performInstall(
   const queued = store.busy.size > 0 || Object.keys(store.progress).length > 0
   store.busy.add(key)
   store.setLocalProgress(key, queued ? { phase: 'queued', detail: '排队中…' } : { phase: 'planning', detail: '正在准备…' })
-  store.invalidateUpdates()
+  store.cancelPendingUpdateCheck()
   store.emit()
   try {
     const outcome = await request()
@@ -148,7 +148,7 @@ async function uninstall(name: string, options: { keepConfig?: boolean } = {}): 
   if (!store.ctx || store.busy.has(name) || store.installedError || !pkg?.managed || pkg.builtin) return false
   const ctx = store.ctx
   store.busy.add(name)
-  store.invalidateUpdates()
+  store.cancelPendingUpdateCheck()
   store.emit()
   try {
     const outcome = await ctx.api<{ instances?: InstanceResult[] }>('/api/market/uninstall', { body: { name, keepConfig: options.keepConfig === true } })

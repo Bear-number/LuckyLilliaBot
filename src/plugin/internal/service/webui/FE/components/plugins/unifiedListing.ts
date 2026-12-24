@@ -16,6 +16,12 @@ export interface PluginListItem {
 
 export const isInstalled = (item: PluginListItem) => !!(item.plugin || item.packageStatus)
 export const itemName = (item: PluginListItem) => item.packageStatus?.name ?? item.plugin?.packageName ?? item.catalog?.name ?? item.plugin!.name
+/** Whether an item belongs in "updates only": has an available update, or is an installed package currently updating. */
+export const isItemUpdatable = (item: PluginListItem): boolean => {
+  if (item.updateInfo?.update) return true
+  if (!item.packageStatus || !item.source) return false
+  return Boolean(item.source.state.progress?.[itemName(item)])
+}
 export const itemTitle = (item: PluginListItem) => item.plugin ? pluginTitle(item.plugin) : item.packageStatus?.title ?? item.catalog?.title ?? itemName(item)
 export const itemBuiltin = (item: PluginListItem) => !!(item.plugin?.builtin || item.packageStatus?.builtin || item.catalog?.builtin)
 export const itemCategory = (item: PluginListItem): CategoryKey => {
@@ -94,7 +100,7 @@ export function planPluginJump(
   else if (next.status === 'disabled' && (!isInstalled(target) || (target.plugin && !target.plugin.disabled))) next.status = 'all'
   else if (next.status === 'attention' && !(target.plugin && needsAttention(target.plugin)) && !target.packageStatus?.error) next.status = 'all'
   if (next.category !== 'all' && itemCategory(target) !== next.category) next.category = 'all'
-  if (next.updatesOnly && !target.updateInfo?.update) next.updatesOnly = false
+  if (next.updatesOnly && !isItemUpdatable(target)) next.updatesOnly = false
   if (next.search.trim() && filterPluginItems([target], next).length === 0) next.search = ''
   const shown = filterPluginItems(allItems, next)
   const index = shown.findIndex(item => item.key === target.key)
@@ -111,6 +117,37 @@ export interface PluginFilters {
   updatesOnly: boolean
 }
 
+/**
+ * Toggles `updatesOnly`. When turning it on would yield an empty list even though updates exist elsewhere,
+ * relaxes only the conflicting filters so checking the updates box shows the available updates immediately.
+ */
+export function applyUpdatesOnlyFilter(items: PluginListItem[], current: PluginFilters, enabled: boolean): PluginFilters {
+  if (!enabled) return { ...current, updatesOnly: false }
+  const next: PluginFilters = { ...current, updatesOnly: true }
+  if (filterPluginItems(items, next).length > 0) return next
+  if (!items.some(isItemUpdatable)) return next
+  if (next.installation === 'uninstalled') {
+    next.installation = 'all'
+    if (filterPluginItems(items, next).length > 0) return next
+  }
+  if (next.search.trim()) {
+    next.search = ''
+    if (filterPluginItems(items, next).length > 0) return next
+  }
+  if (next.category !== 'all') {
+    next.category = 'all'
+    if (filterPluginItems(items, next).length > 0) return next
+  }
+  if (next.status !== 'all') {
+    next.status = 'all'
+    if (filterPluginItems(items, next).length > 0) return next
+  }
+  if (next.origin !== 'all') {
+    next.origin = 'all'
+  }
+  return next
+}
+
 export function filterPluginItems(items: PluginListItem[], filters: PluginFilters): PluginListItem[] {
   const query = filters.search.trim().toLocaleLowerCase()
   return items.filter(item => {
@@ -121,7 +158,7 @@ export function filterPluginItems(items: PluginListItem[], filters: PluginFilter
     if (filters.status === 'enabled' && (!item.plugin || item.plugin.disabled)) return false
     if (filters.status === 'disabled' && (!isInstalled(item) || (item.plugin && !item.plugin.disabled))) return false
     if (filters.status === 'attention' && !(item.plugin && needsAttention(item.plugin)) && !item.packageStatus?.error) return false
-    if (filters.updatesOnly && !item.updateInfo?.update) return false
+    if (filters.updatesOnly && !isItemUpdatable(item)) return false
     if (query && ![itemTitle(item), itemName(item), item.plugin?.name,
       item.plugin ? pluginDescription(item.plugin) : item.catalog?.description ?? item.packageStatus?.description,
       item.plugin?.author?.name ?? item.catalog?.author?.name,

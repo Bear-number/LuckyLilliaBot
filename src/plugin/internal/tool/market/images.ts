@@ -30,20 +30,50 @@ export function isScreenshot(value: unknown): value is CatalogScreenshot {
     && item.caption.length <= 200 && item.caption === item.caption.trim() && !/[\u0000-\u001f\u007f]/.test(item.caption)
 }
 
-/** Names and versions have already passed catalog validation; each filename remains a literal URL segment. */
-export function imageUrl(plugin: { name: string; version: string }, source: unknown): string | undefined {
+const GITHUB_REPO_PATTERN = /^https:\/\/github\.com\/([^/\s]+)\/([^/\s]+)$/
+const encodeSegment = (value: string) => encodeURIComponent(value).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+
+export interface ImagePluginMeta {
+  readonly name: string
+  readonly version: string
+  readonly repository?: string
+  readonly github?: { readonly tag?: string } | unknown
+}
+
+/**
+ * Resolves a package-relative image through jsDelivr's GitHub (`cdn + gh`) endpoint (`@<tag>` or `@v<version>`),
+ * used directly for CNB / GitHub-hosted packages and as an automatic fallback when `/npm/` 404s.
+ */
+export function githubImageUrl(plugin: ImagePluginMeta, source: unknown): string | undefined {
   if (imageWebUrl(source)) return source
-  if (!imagePath(source)) return undefined
-  const encode = (value: string) => encodeURIComponent(value).replace(/[!'()*]/g, char => `%${char.charCodeAt(0).toString(16).toUpperCase()}`)
+  if (!imagePath(source) || typeof plugin.repository !== 'string') return undefined
+  const match = GITHUB_REPO_PATTERN.exec(plugin.repository.trim())
+  if (!match) return undefined
+  const [, owner, repo] = match
+  const gh = plugin.github && typeof plugin.github === 'object' ? plugin.github as { tag?: unknown } : undefined
+  const ref = typeof gh?.tag === 'string' && gh.tag.trim() ? gh.tag.trim() : `v${plugin.version}`
   try {
-    const file = source.split('/').filter(part => part && part !== '.').map(encode).join('/')
-    return `https://cdn.jsdelivr.net/npm/${plugin.name}@${encode(plugin.version)}/${file}`
+    const file = source.split('/').filter(part => part && part !== '.').map(encodeSegment).join('/')
+    return `https://cdn.jsdelivr.net/gh/${encodeSegment(owner)}/${encodeSegment(repo)}@${encodeSegment(ref)}/${file}`
   } catch {
     return undefined
   }
 }
 
-export function previewImages(plugin: { name: string; version: string; screenshots?: readonly CatalogScreenshot[] }): { url: string; caption?: string }[] {
+/** Names and versions have already passed catalog validation; each filename remains a literal URL segment. */
+export function imageUrl(plugin: ImagePluginMeta, source: unknown): string | undefined {
+  if (imageWebUrl(source)) return source
+  if (!imagePath(source)) return undefined
+  if (plugin.github) return githubImageUrl(plugin, source)
+  try {
+    const file = source.split('/').filter(part => part && part !== '.').map(encodeSegment).join('/')
+    return `https://cdn.jsdelivr.net/npm/${plugin.name}@${encodeSegment(plugin.version)}/${file}`
+  } catch {
+    return undefined
+  }
+}
+
+export function previewImages(plugin: ImagePluginMeta & { screenshots?: readonly CatalogScreenshot[] }): { url: string; caption?: string }[] {
   const images: { url: string; caption?: string }[] = []
   for (const item of plugin.screenshots ?? []) {
     const url = imageUrl(plugin, typeof item === 'string' ? item : item.src)

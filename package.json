@@ -13,7 +13,7 @@
     "build": "yarn build:sdk && yarn build:builtins && vite build",
     "build:builtins": "node scripts/sync-builtin-manifests.mjs --check && node scripts/build-builtins.mjs",
     "build:sdk": "tsc -p packages/plugin-sdk && node packages/plugin-sdk/scripts/build-testing.mjs",
-    "dev-webui": "yarn workspace llbot-webui dev",
+    "dev:webui": "yarn workspace llbot-webui dev",
     "build-webui": "yarn workspace llbot-webui build",
     "postinstall": "yarn build:sdk",
     "format": "prettier -cw .",

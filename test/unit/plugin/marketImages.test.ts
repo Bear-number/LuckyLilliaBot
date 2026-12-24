@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { imageUrl, isImageSource, isScreenshot, previewImages } from '@/plugin/internal/tool/market/images'
+import { githubImageUrl, imageUrl, isImageSource, isScreenshot, previewImages } from '@/plugin/internal/tool/market/images'
 
 const plugin = { name: '@author/example', version: '1.2.3-rc.1+build.2' }
 const base = 'https://cdn.jsdelivr.net/npm/@author/example@1.2.3-rc.1%2Bbuild.2/'
@@ -44,5 +44,20 @@ describe('market image URLs', () => {
 
   it('handles unencodable filenames without breaking the market card', () => {
     expect(imageUrl(plugin, 'assets/\ud800.png')).toBeUndefined()
+  })
+
+  it('resolves CNB / GitHub-hosted plugin icons and screenshots via jsDelivr /gh/', () => {
+    const cnbPlugin = {
+      name: '@luckylillia-dev/plugin-nt-protocol',
+      version: '1.3.0',
+      repository: 'https://github.com/linyuchen/lucky-lillia-plugin-ntqq-protocol',
+      github: { tag: 'v1.3.0', asset: 'pkg.tgz', integrity: 'sha512-x' },
+    }
+    expect(imageUrl(cnbPlugin, 'assets/icon.svg'))
+      .toBe('https://cdn.jsdelivr.net/gh/linyuchen/lucky-lillia-plugin-ntqq-protocol@v1.3.0/assets/icon.svg')
+    expect(previewImages({ ...cnbPlugin, screenshots: [{ src: 'assets/shot.png', caption: '登录页' }] }))
+      .toEqual([{ url: 'https://cdn.jsdelivr.net/gh/linyuchen/lucky-lillia-plugin-ntqq-protocol@v1.3.0/assets/shot.png', caption: '登录页' }])
+    expect(githubImageUrl({ name: '@demo/pkg', version: '2.1.0', repository: 'https://github.com/demo/pkg' }, 'assets/icon.svg'))
+      .toBe('https://cdn.jsdelivr.net/gh/demo/pkg@v2.1.0/assets/icon.svg')
   })
 })

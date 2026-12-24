@@ -11,7 +11,7 @@ import type { SharedPackageResult } from '../../../host/shared-packages'
 import { matchesPluginVersion, parsePluginDependencies, PLUGIN_CATEGORIES, SDK_PACKAGE, sdkIncompatibility, sdkRangeOf } from '../../../host/manifest'
 import { currentPackageName } from '../../../host/renamed'
 import { SHARED_SPECIFIERS } from '../../../host/resolve-hook'
-import { Catalog, type CatalogEntry, type CatalogSnapshot } from './catalog'
+import { Catalog, type CatalogChangelogEntry, type CatalogEntry, type CatalogSnapshot } from './catalog'
 import { ArchiveError, readLocalPackage } from './archive'
 import { Installer, type InstallProgress, type InstallResult, type PackageSource } from './installer'
 import { isPackageName, PackageVersion, type PackageManifest, type Packument, Registries, RegistryError, type RegistryClient } from './registry'
@@ -21,6 +21,7 @@ import { matchesOrigin, type PluginOrigin } from './origin'
 import { canFallbackToGitHub, GitHubPackages } from './github'
 import { registerMarketHarnessTools } from './harness'
 import { fetchThrough } from '@/common/utils/http'
+import { filterNewerChangelogs } from '@/common/utils/changelog'
 
 export interface InstalledPackage {
   name: string
@@ -46,6 +47,8 @@ export interface UpdateInfo {
   blocked?: string
   deprecated?: string
   error?: string
+  /** Release notes for versions newer than the installed one (or the latest catalog entry). */
+  changelogs?: readonly CatalogChangelogEntry[]
 }
 
 export interface InstallOutcome extends InstallResult {
@@ -224,10 +227,17 @@ export class Market {
           return
         }
         info.latest = entry.version
+        const attachNewerChangelogs = (targetVersion: string) => {
+          const pending = filterNewerChangelogs(entry.changelogs, pkg.version, targetVersion)
+          if (pending.length) info.changelogs = pending
+        }
         // The reviewed catalog already pins the available version. Resolve and validate its actual package
         // only when the user installs it; checking for updates must never download a native bundle.
         if (entry.github) {
-          if (newer(entry.version, pkg.version)) info.update = entry.version
+          if (newer(entry.version, pkg.version)) {
+            info.update = entry.version
+            attachNewerChangelogs(entry.version)
+          }
           return
         }
         const document = packument(pkg.name)
@@ -242,10 +252,16 @@ export class Market {
           if (newer(entry.version, pkg.version)) {
             await this.planPlugins(main, catalog, packument, undefined, true)
             info.update = entry.version
+            attachNewerChangelogs(entry.version)
           }
         }
       } catch (e) {
-        if (e instanceof DeferredGitHubUpdateCheck && info.latest && newer(info.latest, pkg.version)) info.update = info.latest
+        const entry = catalog.get(pkg.name)
+        if (e instanceof DeferredGitHubUpdateCheck && info.latest && newer(info.latest, pkg.version)) {
+          info.update = info.latest
+          const pending = filterNewerChangelogs(entry?.changelogs, pkg.version, info.latest)
+          if (pending.length) info.changelogs = pending
+        }
         else if (e instanceof MarketError || e instanceof RegistryError && e.status === 404) info.blocked = e.message
         else info.error = (e as Error).message
       }

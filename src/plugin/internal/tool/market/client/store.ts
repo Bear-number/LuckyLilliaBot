@@ -1,16 +1,17 @@
 import type {
-  PluginCatalogItem, PluginInstalledPackage, PluginPackageProgress, PluginUpdateInfo, WebUIContext,
+  PluginCatalogItem, PluginChangelogEntry, PluginInstalledPackage, PluginPackageProgress, PluginUpdateInfo, WebUIContext,
 } from '@luckylillia-dev/plugin-sdk/webui'
-import { imageUrl, previewImages, type CatalogScreenshot } from '../images'
+import { githubImageUrl, imageUrl, previewImages, type CatalogScreenshot } from '../images'
 
 export type InstalledPackage = PluginInstalledPackage
 export type UpdateInfo = PluginUpdateInfo
 export type PackageProgress = PluginPackageProgress
 
-interface CatalogItem extends Omit<PluginCatalogItem, 'iconUrl' | 'screenshots' | 'load'> {
-  github?: unknown
+interface CatalogItem extends Omit<PluginCatalogItem, 'iconUrl' | 'fallbackIconUrl' | 'screenshots' | 'load'> {
+  github?: { readonly tag?: string } | unknown
   icon?: string
   screenshots?: readonly CatalogScreenshot[]
+  changelogs?: readonly PluginChangelogEntry[]
 }
 
 const UPDATE_CHECK_INTERVAL = 10 * 60_000
@@ -100,11 +101,17 @@ export class MarketStore {
     try {
       const items = await this.ctx.api<CatalogItem[]>('/api/market/catalog')
       if (request !== this.catalogRequest) return
-      this.catalog = items.map(item => ({
-        name: item.name, title: item.title, version: item.version, description: item.description,
-        category: item.category, author: item.author, repository: item.repository, builtin: item.builtin,
-        iconUrl: item.github ? undefined : imageUrl(item, item.icon), screenshots: item.github ? [] : previewImages(item),
-      }))
+      this.catalog = items.map(item => {
+        const fallback = !item.github ? githubImageUrl(item, item.icon) : undefined
+        return {
+          name: item.name, title: item.title, version: item.version, description: item.description,
+          category: item.category, author: item.author, repository: item.repository, builtin: item.builtin,
+          iconUrl: imageUrl(item, item.icon),
+          ...(fallback ? { fallbackIconUrl: fallback } : {}),
+          screenshots: previewImages(item),
+          ...(item.changelogs?.length ? { changelogs: [...item.changelogs] } : {}),
+        }
+      })
     } catch (error) {
       if (request === this.catalogRequest) {
         this.catalog = null
@@ -173,7 +180,7 @@ export class MarketStore {
     try {
       const installed = await this.ctx.api<InstalledPackage[]>('/api/market/installed')
       if (request !== this.installedRequest) return false
-      if (fingerprint(installed) !== fingerprint(this.installed)) this.invalidateUpdates()
+      if (fingerprint(installed) !== fingerprint(this.installed)) this.reconcileUpdates(installed)
       this.installed = installed
       this.installedError = ''
       return true
@@ -215,13 +222,35 @@ export class MarketStore {
     }
   }
 
-  invalidateUpdates() {
-    // Ignore checks in flight when any install, uninstall or scanned version changes dependencies.
+  /** Cancel any in-flight update check without wiping currently displayed update info while a task runs. */
+  cancelPendingUpdateCheck() {
     this.updateRequest++
-    this.updates = null
     this.checkedAt = 0
     this.checking = false
     this.updatesError = ''
+  }
+
+  private reconcileUpdates(installed: InstalledPackage[]) {
+    this.cancelPendingUpdateCheck()
+    if (!this.updates) return
+    const previous = new Map((this.installed ?? []).map(pkg => [pkg.name, pkg]))
+    const current = new Map(installed.map(pkg => [pkg.name, pkg]))
+    const next: Record<string, UpdateInfo> = {}
+    for (const [name, info] of Object.entries(this.updates)) {
+      const now = current.get(name)
+      if (!now) continue
+      const before = previous.get(name)
+      if (before && before.version === now.version && before.activeVersion === now.activeVersion && before.managed === now.managed) {
+        next[name] = info
+      }
+    }
+    this.updates = next
+  }
+
+  invalidateUpdates() {
+    // Ignore checks in flight when any install, uninstall or scanned version changes dependencies.
+    this.cancelPendingUpdateCheck()
+    this.updates = null
   }
 
   async refresh(force = true): Promise<void> {
